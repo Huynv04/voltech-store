@@ -3,6 +3,7 @@ import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { finalize } from 'rxjs';
 import { roleHome } from '../../../core/guards/auth-guard';
 import { Auth } from '../../../core/services/auth';
+import { CartService } from '../../../core/stores/cart';
 
 @Component({
   selector: 'app-navbar',
@@ -13,6 +14,7 @@ import { Auth } from '../../../core/services/auth';
 export class Navbar {
   private readonly auth = inject(Auth);
   private readonly router = inject(Router);
+  readonly cart = inject(CartService);
   readonly user = this.auth.user;
   readonly accountRoute = roleHome;
   readonly signingOut = signal(false);

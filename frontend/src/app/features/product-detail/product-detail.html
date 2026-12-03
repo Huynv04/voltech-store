@@ -52,6 +52,21 @@
             } @else {
               <p id="quantity-error" class="validation" role="status">Nhập số nguyên từ 1 đến {{ stock() }}.</p>
             }
+            @if (cart.mode() !== 'staff') {
+              <div class="cart-actions">
+                <button class="button button-primary" type="button" (click)="addToCart()"
+                  [disabled]="quantity() === null || cart.busy() || cart.status() !== 'ready'">
+                  Thêm vào giỏ
+                </button>
+                @if (added() || cart.status() === 'error') {
+                  <a class="button button-outline" routerLink="/cart">Xem giỏ hàng</a>
+                }
+              </div>
+              @if (added()) { <p class="stock" role="status">Đã thêm vào giỏ hàng.</p> }
+              @if (cart.status() === 'loading') { <p role="status">Đang đồng bộ giỏ hàng…</p> }
+              @if (cart.status() === 'error') { <p role="status">Mở giỏ hàng để thử đồng bộ lại.</p> }
+              @if (cartError()) { <p class="validation" role="alert">{{ cartError() }}</p> }
+            }
           } @else {
             <p class="stock unavailable">Hết hàng</p>
           }

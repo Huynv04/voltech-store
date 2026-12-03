@@ -7,6 +7,11 @@
 
     <div class="nav-actions">
       <a class="nav-link" routerLink="/products" routerLinkActive="is-active" ariaCurrentWhenActive="page">Sản phẩm</a>
+      @if (cart.mode() !== 'staff') {
+        <a class="nav-link" routerLink="/cart" routerLinkActive="is-active" ariaCurrentWhenActive="page">
+          Giỏ hàng@if (cart.summary().totalQuantity > 0) { ({{ cart.summary().totalQuantity }}) }
+        </a>
+      }
       @if (user(); as currentUser) {
         <a class="nav-link account-link" [routerLink]="accountRoute(currentUser.role)"
            routerLinkActive="is-active" ariaCurrentWhenActive="page">

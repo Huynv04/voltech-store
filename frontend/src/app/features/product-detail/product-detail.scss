@@ -78,6 +78,7 @@
 .stepper button { font-weight: 750; }
 .stepper button:disabled { color: var(--ink-muted); opacity: .55; }
 .subtotal, .validation { margin-top: .65rem; }
+.cart-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .85rem .45rem; }
 .validation { color: var(--error); font-size: .9rem; }
 .description { margin-top: 1.25rem; }
 .description h2 { margin-bottom: .35rem; font-size: 1.13rem; font-weight: 750; }

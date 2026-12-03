@@ -1,0 +1,87 @@
+<div class="cart">
+  <header>
+    <h1>Giỏ hàng</h1>
+    @if (cart.mode() === 'customer' && cart.status() === 'ready') {
+      <button class="button button-outline" type="button" [disabled]="cart.busy()" (click)="reload()">Tải lại giỏ</button>
+    }
+  </header>
+
+  @if (cart.mode() === 'staff') {
+    <p class="notice">Giỏ hàng dành cho khách mua hàng.</p>
+  } @else if (cart.status() === 'loading') {
+    <p class="notice" role="status">Đang đồng bộ giỏ hàng…</p>
+  } @else if (cart.status() === 'error') {
+    <div class="notice">
+      <p role="alert">{{ cart.mergeFailed()
+        ? 'Chưa xác nhận được việc gộp giỏ. Giỏ khách vẫn được lưu trên thiết bị này.'
+        : 'Chưa tải được giỏ hàng.' }}</p>
+      <button class="button button-outline" type="button" (click)="reload()">Thử lại</button>
+    </div>
+  } @else {
+    @let summary = cart.summary();
+    @if (error()) {
+      <p class="notice error" role="alert">{{ error() }}</p>
+    }
+    @if (summary.items.length) {
+      <div class="cart-layout">
+        <ul class="items" aria-label="Sản phẩm trong giỏ">
+          @for (item of summary.items; track item.productId) {
+            <li class="item">
+              <a class="image" [routerLink]="['/products', item.productId]" [attr.aria-label]="item.name">
+                @if (item.imageUrl && !failedImages().has(item.imageUrl)) {
+                  <img [src]="item.imageUrl" alt="" loading="lazy" (error)="hideImage(item.imageUrl)" />
+                } @else {
+                  <span>Chưa có ảnh</span>
+                }
+              </a>
+              <div class="item-detail">
+                <h2><a [routerLink]="['/products', item.productId]">{{ item.name }}</a></h2>
+                <p class="muted">{{ formatVnd(item.unitPrice) }} / sản phẩm</p>
+                @if (item.canFulfill) {
+                  <div class="stepper">
+                    <button type="button" [attr.aria-label]="'Giảm số lượng ' + item.name"
+                      [disabled]="item.quantity <= 1 || cart.busy()" (click)="update(item, item.quantity - 1)">−</button>
+                    <span [attr.aria-label]="'Số lượng: ' + item.quantity">{{ item.quantity }}</span>
+                    <button type="button" [attr.aria-label]="'Tăng số lượng ' + item.name"
+                      [disabled]="item.quantity >= item.availableStock || cart.busy()"
+                      (click)="update(item, item.quantity + 1)">+</button>
+                  </div>
+                } @else {
+                  <p class="error">Số lượng {{ item.quantity }} · {{ item.availableStock ? 'Chỉ còn ' + item.availableStock : 'Không còn khả dụng' }}</p>
+                  @if (item.availableStock > 0) {
+                    <button class="text-action" type="button" [disabled]="cart.busy()"
+                      (click)="update(item, item.availableStock)">Giảm về tồn kho hiện tại</button>
+                  }
+                }
+              </div>
+              <div class="item-end">
+                @if (item.canFulfill) { <strong>{{ formatVnd(item.lineTotal) }}</strong> }
+                <button class="text-action" type="button" [attr.aria-label]="'Xóa ' + item.name"
+                  [disabled]="cart.busy()" (click)="remove(item)">Xóa</button>
+              </div>
+            </li>
+          }
+        </ul>
+        <aside class="summary" aria-labelledby="summary-heading">
+          <h2 id="summary-heading">Tóm tắt giỏ</h2>
+          <div class="total" aria-live="polite">
+            <span>Tạm tính</span>
+            <strong>{{ formatVnd(summary.subtotal) }}</strong>
+          </div>
+          @if (cart.mode() === 'guest') {
+            <p class="muted">Giá và tồn kho sẽ được kiểm tra khi bạn đăng nhập để gộp giỏ.</p>
+            <a class="button button-primary" routerLink="/auth/login" [queryParams]="{ returnUrl: '/cart' }">
+              Đăng nhập để lưu giỏ
+            </a>
+          }
+          <a class="button button-outline" routerLink="/products">Tiếp tục mua sắm</a>
+        </aside>
+      </div>
+    } @else {
+      <div class="notice">
+        <p>Giỏ hàng đang trống.</p>
+        <a class="button button-primary" routerLink="/products">Khám phá sản phẩm</a>
+      </div>
+    }
+  }
+</div>

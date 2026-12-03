@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, distinctUntilChanged, map, Observable, of, startWith, Subject, switchMap } from 'rxjs';
 import { Catalog, CatalogProduct } from '../../core/services/catalog';
+import { CartService, cartErrorMessage } from '../../core/stores/cart';
 import { formatVnd } from '../../shared/format-vnd';
 
 type ProductState =
@@ -20,10 +21,13 @@ type ProductState =
 export class ProductDetailComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly catalog = inject(Catalog);
+  protected readonly cart = inject(CartService);
   private readonly retry$ = new Subject<void>();
   private readonly chosenImage = signal<string | null>(null);
   private readonly failedImages = signal<ReadonlySet<string>>(new Set());
   protected readonly draftQuantity = signal('1');
+  protected readonly cartError = signal('');
+  protected readonly added = signal(false);
   protected readonly formatVnd = formatVnd;
 
   protected readonly state = toSignal(this.route.paramMap.pipe(
@@ -69,6 +73,21 @@ export class ProductDetailComponent {
   protected omitImage(url: string): void { this.failedImages.update((urls) => new Set([...urls, url])); }
   protected retry(): void { this.retry$.next(); }
 
+  protected addToCart(): void {
+    const product = this.product();
+    const quantity = this.quantity();
+    if (!product || quantity === null || this.cart.busy()) return;
+
+    this.cartError.set('');
+    this.added.set(false);
+    this.cart.add(product, quantity).subscribe({
+      next: () => { if (this.product()?.id === product.id) this.added.set(true); },
+      error: (error: unknown) => {
+        if (this.product()?.id === product.id) this.cartError.set(cartErrorMessage(error));
+      },
+    });
+  }
+
   protected adjustQuantity(delta = 0): void {
     const stock = this.stock();
     if (stock < 1) return;
@@ -79,6 +98,8 @@ export class ProductDetailComponent {
 
   private loadProduct(rawId: string | null): Observable<ProductState> {
     this.draftQuantity.set('1');
+    this.cartError.set('');
+    this.added.set(false);
     this.chosenImage.set(null);
     this.failedImages.set(new Set());
     const id = Number(rawId);

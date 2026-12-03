@@ -26,6 +26,11 @@ export const routes: Routes = [
       import('./features/product-detail/product-detail').then((m) => m.ProductDetailComponent),
   },
   {
+    path: 'cart',
+    title: 'Giỏ hàng | VoltTech Store',
+    loadComponent: () => import('./features/cart/cart-page').then((m) => m.CartComponent),
+  },
+  {
     path: 'auth',
     canActivateChild: [guestGuard],
     loadChildren: () => import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
