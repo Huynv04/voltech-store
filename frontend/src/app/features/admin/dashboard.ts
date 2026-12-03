@@ -7,7 +7,7 @@ import { orderLabels } from '../../core/services/orders';
 import { formatVnd } from '../../shared/format-vnd';
 import { AdminApi } from './admin-api';
 import { AdminLive } from './admin-live';
-import { loadState } from './load-state';
+import { loadState } from '../../shared/load-state';
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip);
 

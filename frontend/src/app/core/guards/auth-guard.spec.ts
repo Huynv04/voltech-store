@@ -1,8 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { EMPTY } from 'rxjs';
 import { routes } from '../../app.routes';
+import { ShipperLive } from '../../features/shipper/shipper-live';
+import { ShipperOrdersComponent } from '../../features/shipper/shipper-orders';
 import { UserRole } from '../services/auth.models';
 
 describe('Auth routes', () => {
@@ -17,7 +22,10 @@ describe('Auth routes', () => {
     } else {
       sessionStorage.removeItem('volttech.auth.session');
     }
-    TestBed.configureTestingModule({ providers: [provideRouter(routes), provideHttpClient()] });
+    TestBed.configureTestingModule({ providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()] })
+      .overrideComponent(ShipperOrdersComponent, { set: { providers: [{
+        provide: ShipperLive, useValue: { events: EMPTY, status: signal('offline'), toast: signal(null), connect: async () => {} },
+      }] } });
   }
 
   afterEach(() => sessionStorage.removeItem('volttech.auth.session'));
@@ -44,6 +52,8 @@ describe('Auth routes', () => {
   it('redirects signed-in staff from login to their workspace', async () => {
     startAs('Shipper');
     await RouterTestingHarness.create('/auth/login');
-    expect(TestBed.inject(Router).url).toBe('/shipper');
+    TestBed.inject(HttpTestingController).expectOne('/api/shipper/orders?page=1')
+      .flush({ items: [], page: 1, hasMore: false });
+    expect(TestBed.inject(Router).url).toBe('/shipper/orders');
   });
 });

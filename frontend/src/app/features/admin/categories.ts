@@ -4,7 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize, startWith, Subject, switchMap } from 'rxjs';
 import { Category } from '../../core/services/catalog';
 import { AdminApi, adminError } from './admin-api';
-import { loadState } from './load-state';
+import { loadState } from '../../shared/load-state';
 
 @Component({
   selector: 'app-admin-categories',

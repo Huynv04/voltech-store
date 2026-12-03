@@ -303,7 +303,7 @@ erDiagram
 |------|-------|-------------|
 | Admin Portal (M11–M14) | Dashboard Chart.js + SignalR Toast, CRUD Products/Categories, Order Manage (State Machine, gán Shipper, xem ảnh PoD) | Admin module |
 | Shipper Portal (M15) | `/shipper/orders`: danh sách đơn được gán, nhận Toast SignalR, bấm `Shipping` / `Delivered` + dropzone upload PoD | `ShipperOrdersComponent` |
-| Account Profile (M10b) | `/account/profile`: sửa thông tin cá nhân, upload avatar Cloudinary *(ưu tiên thấp — linh hoạt lùi v2.0 nếu gấp)* | `AccountProfileComponent` |
+| Account Profile (M10b) | `/account/profile`: sửa thông tin cá nhân, upload avatar Cloudinary| `AccountProfileComponent` |
 | Unit Tests (BE & FE) | xUnit + Moq (State Machine, tính tiền, HMAC-SHA512, IPN Idempotency, Shipper ownership) + Jasmine/Jest (`CartService`) | Test projects |
 | Performance & Concurrency | k6 đo p95 tìm kiếm < 200ms trên 100k SP + k6 bắn 20 request đồng thời mua SP tồn kho = 1 (0 âm kho) | k6 scripts & report |
 | Security Test | Kiểm tra CORS, SQL Injection, giả mạo chữ ký VNPay IPN, cách ly SignalR giữa Customer/Shipper/Admin | Security checklist |

@@ -1,0 +1,137 @@
+<div class="workspace">
+  <header class="toolbar">
+    <div>
+      <h1>Đơn được phân công</h1>
+      @if (live.status() === 'online') {
+        <p class="online">Đang nhận thông báo trực tiếp</p>
+      } @else if (live.status() === 'connecting') {
+        <p class="muted" role="status">Đang kết nối thông báo…</p>
+      }
+    </div>
+    <div class="actions">
+      @if (live.status() === 'offline') {
+        <button class="button button-outline" type="button" (click)="live.connect()">Kết nối thông báo</button>
+      }
+      <button class="button button-outline" type="button" (click)="refresh()">Tải lại</button>
+    </div>
+  </header>
+
+  @if (live.toast(); as toast) {
+    <div class="toast">
+      <p role="status">Bạn được phân công đơn <strong>{{ toast.orderCode }}</strong>.</p>
+      <a class="text-action" routerLink="/shipper/orders" [queryParams]="{ id: toast.orderId }" (click)="live.toast.set(null)">Xem đơn</a>
+      <button class="text-action" type="button" (click)="live.toast.set(null)">Đóng</button>
+    </div>
+  }
+
+  <div class="split">
+    <section class="panel" aria-labelledby="list-heading">
+      <div class="toolbar">
+        <h2 id="list-heading">Danh sách đơn</h2>
+        <label>
+          Trạng thái
+          <select #status (change)="filter(status.value)">
+            <option value="">Tất cả</option>
+            @for (value of statuses; track value) { <option [value]="value">{{ orderLabels[value] }}</option> }
+          </select>
+        </label>
+      </div>
+      @let rows = list();
+      @if (rows.kind === 'loading') { <p class="muted" role="status">Đang tải danh sách…</p> }
+      @if (rows.kind === 'error') {
+        <p class="error" role="alert">Chưa tải được danh sách đơn.</p>
+        <button class="button button-outline" type="button" (click)="refresh()">Thử lại</button>
+      }
+      @if (rows.kind === 'ready') {
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Mã đơn</th><th scope="col">Trạng thái</th><th scope="col">Thanh toán</th></tr></thead>
+            <tbody>
+              @for (row of rows.value.items; track row.id) {
+                <tr>
+                  <td><a class="text-action" routerLink="/shipper/orders" [queryParams]="{ id: row.id }">{{ row.orderCode }}</a>
+                    <p class="muted">{{ row.receiverName }}</p></td>
+                  <td>{{ orderLabels[row.orderStatus] }}</td>
+                  <td>{{ row.paymentMethod }}<p class="muted">{{ paymentLabels[row.paymentStatus] }}</p></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="3">Không có đơn phù hợp.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (rows.value.page > 1 || rows.value.hasMore) {
+          <nav class="actions pager" aria-label="Phân trang đơn giao">
+            <button class="button button-outline" type="button" [disabled]="rows.value.page === 1" (click)="page(rows.value.page - 1)">Trước</button>
+            <span>Trang {{ rows.value.page }}</span>
+            <button class="button button-outline" type="button" [disabled]="!rows.value.hasMore" (click)="page(rows.value.page + 1)">Sau</button>
+          </nav>
+        }
+      }
+    </section>
+
+    <section class="panel detail" aria-labelledby="detail-heading">
+      <h2 id="detail-heading">Chi tiết giao hàng</h2>
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      @if (result()) { <p class="online" role="status">{{ result() }}</p> }
+      @let view = detail();
+      @if (view.kind === 'none') { <p class="muted">Chọn mã đơn để xem thông tin giao hàng.</p> }
+      @if (view.kind === 'loading') { <p role="status">Đang tải chi tiết…</p> }
+      @if (view.kind === 'error') {
+        <p class="error" role="alert">Chưa tải được chi tiết hoặc đơn đã được chuyển cho shipper khác.</p>
+        <button class="button button-outline" type="button" (click)="refresh()">Thử lại</button>
+      }
+      @if (view.kind === 'ready') {
+        @let order = view.value.order;
+        <div>
+          <h3>{{ order.orderCode }}</h3>
+          <p class="muted">{{ orderLabels[order.orderStatus] }} · {{ paymentLabels[order.paymentStatus] }}</p>
+        </div>
+        <dl>
+          <dt>Người nhận</dt><dd>{{ view.value.receiverName }} · {{ view.value.receiverPhone }}</dd>
+          <dt>Địa chỉ giao</dt><dd>{{ view.value.shippingAddress }}</dd>
+          @if (view.value.orderNote) { <dt>Ghi chú</dt><dd>{{ view.value.orderNote }}</dd> }
+        </dl>
+        <ul class="items">
+          @for (item of order.items; track item.productId) {
+            <li>{{ item.productNameSnapshot }} × {{ item.quantity }}</li>
+          }
+        </ul>
+        @if (order.paymentMethod === 'COD' && order.paymentStatus === 'Unpaid' &&
+              (order.orderStatus === 'Confirmed' || order.orderStatus === 'Shipping')) {
+          <p class="collection">Thu hộ COD <strong>{{ formatVnd(order.totalAmount) }}</strong></p>
+        }
+        @if (order.orderStatus === 'Confirmed') {
+          <button class="button button-primary" type="button" [disabled]="busy()" (click)="start(order)">
+            {{ busy() ? 'Đang cập nhật…' : 'Bắt đầu giao' }}
+          </button>
+        }
+        @if (order.orderStatus === 'Shipping') {
+          <div class="dropzone" [class.dragging]="dragging()" (dragover)="allowDrop($event)"
+               (dragleave)="dragging.set(false)" (drop)="drop($event)">
+            <label for="proof-files"><strong>Ảnh xác nhận giao hàng</strong></label>
+            <p class="muted" id="proof-help">Kéo thả hoặc chọn 1–5 ảnh JPEG, PNG hoặc WebP. Tối đa 10 MB mỗi ảnh.</p>
+            <input #fileInput id="proof-files" type="file" accept="image/jpeg,image/png,image/webp"
+                   aria-describedby="proof-help" multiple [disabled]="busy()" (change)="pick(fileInput)" />
+          </div>
+          @if (fileError()) { <p class="error" role="alert">{{ fileError() }}</p> }
+          @if (files().length > 0) {
+            <ul class="file-list" aria-label="Ảnh đã chọn">
+              @for (file of files(); track file; let i = $index) {
+                <li><span>{{ file.name }}</span>
+                  <button class="text-action" type="button" [disabled]="busy()" [attr.aria-label]="'Gỡ ' + file.name"
+                          (click)="removeFile(i)">Gỡ</button></li>
+              }
+            </ul>
+          }
+          <button class="button button-primary" type="button" [disabled]="busy() || files().length === 0" (click)="deliver(order)">
+            {{ busy() ? 'Đang gửi ảnh…' : 'Xác nhận đã giao' }}
+          </button>
+        }
+        @if (view.value.proofCount > 0) {
+          <p class="muted">Đã lưu {{ view.value.proofCount }} ảnh xác nhận.</p>
+        }
+      }
+    </section>
+  </div>
+</div>

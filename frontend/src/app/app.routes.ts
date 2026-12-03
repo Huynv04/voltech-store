@@ -82,9 +82,13 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        title: 'Giao hàng | VoltTech Store',
-        data: { heading: 'Khu vực giao hàng' },
-        loadComponent: workspace,
+        pathMatch: 'full',
+        redirectTo: 'orders',
+      },
+      {
+        path: 'orders',
+        title: 'Đơn được phân công | VoltTech Store',
+        loadComponent: () => import('./features/shipper/shipper-orders').then(m => m.ShipperOrdersComponent),
       },
     ],
   },

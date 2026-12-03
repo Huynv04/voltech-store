@@ -4,7 +4,7 @@ import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angu
 import { BehaviorSubject, finalize, Observable, switchMap } from 'rxjs';
 import { formatVnd } from '../../shared/format-vnd';
 import { AdminApi, adminError, AdminProduct } from './admin-api';
-import { loadState } from './load-state';
+import { loadState } from '../../shared/load-state';
 
 @Component({
   selector: 'app-admin-products',

@@ -11,6 +11,37 @@ namespace VoltechStore.Application.Services;
 public sealed class ShipmentService(
     IAppDbContext db, IDeliveryProofUploader uploader, ILogger<ShipmentService> logger)
 {
+    public async Task<ShipperOrderPage> ListAssignedAsync(int shipperId, int page, OrderStatus? status, CancellationToken ct)
+    {
+        const int pageSize = 12;
+        await EnsureActiveShipperAsync(shipperId, ct);
+        var query = db.Orders.AsNoTracking().Where(o => o.ShipperId == shipperId);
+        if (status is { } value)
+        {
+            if (!Enum.IsDefined(value))
+                throw new ArgumentException("Trạng thái đơn không hợp lệ.");
+            query = query.Where(o => o.OrderStatus == value);
+        }
+        var rows = await query.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize + 1)
+            .Select(o => new { o.Id, o.OrderCode, o.OrderStatus, o.PaymentMethod, o.PaymentStatus,
+                o.TotalAmount, o.ReceiverName, o.CreatedAt }).ToListAsync(ct);
+        return new ShipperOrderPage(rows.Take(pageSize).Select(o => new ShipperOrderRow(
+            o.Id, o.OrderCode, o.OrderStatus.ToString(), o.PaymentMethod.ToString(), o.PaymentStatus.ToString(),
+            o.TotalAmount, o.ReceiverName, o.CreatedAt)).ToArray(), page, rows.Count > pageSize);
+    }
+
+    public async Task<ShipperOrderDetail> GetAssignedAsync(int shipperId, int id, CancellationToken ct)
+    {
+        await EnsureActiveShipperAsync(shipperId, ct);
+        var order = await db.Orders.AsNoTracking().Include(o => o.Details)
+            .SingleOrDefaultAsync(o => o.Id == id && o.ShipperId == shipperId, ct)
+            ?? throw new KeyNotFoundException("Không tìm thấy đơn được phân công.");
+        var proofCount = await db.DeliveryProofs.CountAsync(p => p.OrderId == id, ct);
+        return new ShipperOrderDetail(OrderService.ToDto(order), order.ReceiverName, order.ReceiverPhone,
+            order.ShippingAddress, order.OrderNote, order.DeliveredAt, proofCount);
+    }
+
     public Task<ShipmentDto> ConfirmCodAsync(int id, CancellationToken ct)
         => UpdateAsync(id, order =>
         {
@@ -112,9 +143,16 @@ public sealed class ShipmentService(
 
     private async Task EnsureAssignedShipperAsync(Order order, int shipperId, CancellationToken ct)
     {
-        if (order.ShipperId != shipperId ||
-            !await db.Users.AnyAsync(u => u.Id == shipperId && u.IsActive && u.Role == UserRole.Shipper, ct))
+        if (order.ShipperId != shipperId)
             throw new ForbiddenException("Bạn không có quyền cập nhật đơn hàng này.");
+
+        await EnsureActiveShipperAsync(shipperId, ct);
+    }
+
+    private async Task EnsureActiveShipperAsync(int shipperId, CancellationToken ct)
+    {
+        if (!await db.Users.AnyAsync(u => u.Id == shipperId && u.IsActive && u.Role == UserRole.Shipper, ct))
+            throw new ForbiddenException("Tài khoản Shipper không còn hoạt động.");
     }
 
     private async Task EnsureCanDeliverAsync(Order order, int shipperId, CancellationToken ct)

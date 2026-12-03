@@ -7,7 +7,7 @@ import { Order, orderLabels, paymentLabels } from '../../core/services/orders';
 import { formatVnd } from '../../shared/format-vnd';
 import { AdminApi, adminError } from './admin-api';
 import { AdminLive } from './admin-live';
-import { loadState } from './load-state';
+import { loadState } from '../../shared/load-state';
 
 @Component({
   selector: 'app-admin-orders',
