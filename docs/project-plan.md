@@ -14,7 +14,7 @@ Xây dựng nền tảng thương mại điện tử hoàn chỉnh (**end-to-end
 | # | Mục tiêu | Mô tả |
 |---|----------|-------|
 | 1 | **Tìm kiếm tốc độ cao** | Full-text search (`pg_trgm`) + Composite Index + bộ lọc đa tiêu chí trên 100k+ sản phẩm |
-| 2 | **Toàn vẹn tồn kho & giao dịch** | Atomic Update chống bán âm kho (overselling) + tích hợp cổng VNPay chuẩn production (HMAC-SHA512 + `GET` IPN + Idempotency) |
+| 2 | **Toàn vẹn tồn kho & giao dịch** | Atomic Update chống bán âm kho (overselling) + tích hợp cổng VNPay chuẩn production (HMAC-SHA512 + `GET` IPN + Idempotency) theo Strategy Pattern (`IPaymentGateway`) |
 | 3 | **Vòng đời giao hàng 2 chiều** | Phân công Shipper, upload ảnh PoD (Cloudinary), khách xác nhận nhận hàng + Auto-Complete sau 3 ngày |
 | 4 | **Quản trị & Tác nghiệp thời gian thực** | Admin Dashboard + SignalR push notification phân tách theo vai trò (`Admins` group & `Clients.User`) < 1 giây |
 
@@ -23,7 +23,7 @@ Xây dựng nền tảng thương mại điện tử hoàn chỉnh (**end-to-end
 | Đối tượng | Phạm vi thao tác |
 |-----------|------------------|
 | **Guest** | Xem, tìm kiếm, lọc sản phẩm, giỏ hàng lưu cục bộ (`localStorage`) |
-| **Customer** | Gộp giỏ hàng DB, đặt hàng (COD/VNPay), thanh toán lại, theo dõi/hủy đơn, xác nhận đã nhận hàng, cập nhật hồ sơ |
+| **Customer** | Gộp giỏ hàng DB, đặt hàng (COD / VNPay), thanh toán lại, theo dõi/hủy đơn, xác nhận đã nhận hàng, cập nhật hồ sơ |
 | **Shipper** | Xem danh sách đơn được gán, nhận SignalR `OrderAssigned`, cập nhật `Shipping` và `Delivered` kèm upload ảnh PoD |
 | **Admin** | Quản lý danh mục/sản phẩm/đơn hàng, gán Shipper, xem doanh thu và nhận SignalR đơn mới realtime |
 
@@ -49,7 +49,7 @@ Xây dựng nền tảng thương mại điện tử hoàn chỉnh (**end-to-end
 - [ ] Danh mục & tìm kiếm: RxJS `debounceTime(350)` + `distinctUntilChanged` + `switchMap` (hủy request cũ), bộ lọc đa tiêu chí (danh mục, khoảng giá, tồn kho, sắp xếp), phân trang
 - [ ] Chi tiết sản phẩm: Thư viện ảnh, kiểm tra giới hạn tồn kho khi chọn số lượng
 - [ ] Giỏ hàng: Đồng bộ `localStorage` (Guest) ↔ Server DB (Customer), gộp giỏ khi đăng nhập (`POST /api/cart/merge`)
-- [ ] Checkout: Form giao hàng, 2 phương thức (**COD** + **VNPay**), redirect cổng thanh toán
+- [ ] Checkout: Form giao hàng, 2 phương thức (**COD** + **VNPay** — hỗ trợ VNPAY-QR / ATM / thẻ quốc tế), redirect cổng thanh toán
 - [ ] Kết quả thanh toán: Hiển thị trạng thái thực từ IPN, nút **Thanh toán lại** (nếu VNPay lỗi và còn trong 15 phút)
 - [ ] Lịch sử đơn hàng: Xem + hủy đơn (khi `Pending` và `PaymentStatus ≠ Paid`) + nút **"Đã nhận hàng"** (khi `Delivered` → `Completed`)
 - [ ] Trang tài khoản (`/account/profile`): Xem + cập nhật thông tin cá nhân, upload avatar Cloudinary *(ưu tiên thấp — có thể linh hoạt đẩy sang v2.0 nếu sát deadline Tuần 5)*
@@ -75,7 +75,7 @@ Xây dựng nền tảng thương mại điện tử hoàn chỉnh (**end-to-end
 - [ ] 2 Background Workers (`IHostedService`):
   - `OrderExpirationService`: Quét mỗi 1 phút, hủy đơn VNPay chưa thanh toán quá hạn **17 phút** (15p + 2p đệm) và hoàn kho
   - `AutoCompleteService`: Quét mỗi 1 giờ, tự động chuyển đơn `Delivered` quá **3 ngày** sang `Completed`
-- [ ] VNPay IPN (`GET`): Xác thực HMAC-SHA512, `vnp_ExpireDate`, Idempotency check (`TxnRef`), cập nhật trạng thái
+- [ ] VNPay IPN (`GET`): Xác thực HMAC-SHA512, `vnp_ExpireDate`, Idempotency check (`TxnRef`), cập nhật trạng thái (thiết kế mở qua Strategy Pattern `IPaymentGateway`)
 - [ ] SignalR `OrderHub`: JWT Auth, group `Admins` (`ReceiveNewOrder`) và `Clients.User` (`OrderAssigned`, `OrderDelivered`)
 - [ ] Database: PostgreSQL, EF Core Code-First, Index tối ưu, Seed 2 chế độ (Demo 20 SP + Benchmark 100k SP)
 - [ ] Docker & CI/CD: Multi-stage build, docker-compose, Nginx Reverse Proxy + SSL, GitHub Actions
@@ -287,7 +287,7 @@ erDiagram
 | Order Module Backend | Tạo đơn (COD + VNPay), trừ kho atomic, hoàn kho khi hủy, Price Snapshot, `OrderCode` an toàn đồng thời | `POST /api/orders`, `PATCH .../cancel`, `PATCH .../complete` |
 | Shipper & PoD Backend | API `assign-shipper`, `start-shipping`, `delivered` (upload PoD Cloudinary + tự động `Paid` cho COD), ownership check | `/api/orders/{id}/*` |
 | Background Workers | `OrderExpirationService` (quét đơn VNPay quá 17p) và `AutoCompleteService` (quét đơn `Delivered` quá 3 ngày) | 2 `IHostedService` |
-| VNPay Integration | Sinh URL kèm `vnp_ExpireDate` & HMAC-SHA512, `GET` Return URL, `GET` IPN (Idempotency), API `repay` | `/api/payments/vnpay/*` |
+| VNPay Integration | Sinh URL kèm `vnp_ExpireDate` & HMAC-SHA512, `GET` Return URL, `GET` IPN (Idempotency), API `repay` (Strategy Pattern `IPaymentGateway`) | `/api/payments/vnpay/*` |
 | SignalR Hub | `OrderHub` với JWT Auth, group `Admins` (`ReceiveNewOrder`) và `Clients.User` (`OrderAssigned`, `OrderDelivered`) | `OrderHub` |
 | Storefront Checkout & Orders | `CheckoutComponent` (M08), `PaymentCallbackComponent` (M09), `OrderHistoryComponent` (M10 + nút Hủy / Thanh toán lại / Đã nhận hàng) | Checkout & Order UI |
 
@@ -338,9 +338,9 @@ erDiagram
 - [ ] **Auth & Identity** — Đăng ký/đăng nhập/đăng xuất, JWT (`NameIdentifier` + `Role`), BCrypt, Refresh Token (`Customer` / `Shipper` / `Admin`)
 - [ ] **User Profile & Avatar** — `GET/PATCH /api/users/me`, upload avatar Cloudinary (`/users/avatars`, crop 1:1, max 2MB)
 - [ ] **Catalog** — CRUD Category (chặn xóa còn SP) + Product (soft delete, Partial Unique SKU), Cloudinary, Search/Filter API
-- [ ] **Cart & Order** — Giỏ hàng Server, gộp giỏ, tạo đơn (COD/VNPay), Price Snapshot, Atomic Stock + hoàn kho khi hủy, `OrderCode` an toàn đồng thời
+- [ ] **Cart & Order** — Giỏ hàng Server, gộp giỏ, tạo đơn (COD / VNPay), Price Snapshot, Atomic Stock + hoàn kho khi hủy, `OrderCode` an toàn đồng thời
 - [ ] **Shipper Module** — `assign-shipper`, `start-shipping`, `delivered` (upload PoD Cloudinary + auto `Paid` cho COD), ownership check
-- [ ] **Payment VNPay** — Sinh URL (`vnp_ExpireDate`), `GET` Return URL, `GET` IPN webhook, Idempotency (`TxnRef`), `repay`
+- [ ] **Payment VNPay** — Sinh URL (`vnp_ExpireDate`), `GET` Return URL, `GET` IPN webhook, Idempotency (`TxnRef`), `repay` (Strategy Pattern `IPaymentGateway`)
 - [ ] **SignalR Hub** — `OrderHub`, JWT auth, group `Admins` (`ReceiveNewOrder`) và `Clients.User` (`OrderAssigned`, `OrderDelivered`)
 - [ ] **Background Workers** — `OrderExpirationService` (quét đơn VNPay quá 17p) & `AutoCompleteService` (quét đơn `Delivered` quá 3 ngày)
 - [ ] **Analytics** — Doanh thu theo ngày/tháng/năm (dựa trên Price Snapshot), Top 5/10 SP, KPI cards
@@ -350,7 +350,7 @@ erDiagram
 
 - [ ] **Auth** — M01 Login, M02 Register, `AuthInterceptor`, `AuthGuard`, `AdminGuard`, `ShipperGuard`
 - [ ] **Storefront** — M04 Home, M05 Catalog+Filter (RxJS `switchMap`), M06 Product Detail
-- [ ] **Cart & Checkout** — M07 Cart (Signals + Merge), M08 Checkout (COD/VNPay), M09 Callback (Thanh toán lại), M10 Order History (Hủy đơn + Xác nhận đã nhận hàng)
+- [ ] **Cart & Checkout** — M07 Cart (Signals + Merge), M08 Checkout (COD / VNPay), M09 Callback (Thanh toán lại), M10 Order History (Hủy đơn + Xác nhận đã nhận hàng)
 - [ ] **Account** — M10b Profile (xem/sửa thông tin, upload avatar Cloudinary, fallback initials)
 - [ ] **Shipper Portal** — M15 Danh sách đơn được gán, SignalR Toast, bấm Bắt đầu giao / Đã giao + upload PoD
 - [ ] **Admin Portal** — M11 Dashboard, M12 Products, M13 Categories, M14 Orders (gán Shipper, xem PoD), SignalR Notification
@@ -362,7 +362,7 @@ erDiagram
 | Feature | Mô tả | Pattern |
 |---------|-------|---------|
 | Hệ thống Voucher | Mã giảm giá theo %, fix amount, điều kiện | — |
-| MoMo / ZaloPay | Thêm cổng thanh toán | `IPaymentService` Strategy Pattern |
+| MoMo / ZaloPay / VietQR Webhook (PayOS, SePay) | Thêm cổng thanh toán & chuyển khoản tự động qua Webhook | `IPaymentGateway` Strategy Pattern |
 | Redis Cache | Cache danh sách sản phẩm bán chạy | Cache-aside |
 | Đánh giá sản phẩm | Review + Rating với kiểm duyệt | — |
 | Quên mật khẩu | Email link reset password | — |

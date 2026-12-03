@@ -690,4 +690,16 @@ policy.WithOrigins("[https://volttech-store.com](https://volttech-store.com)")
 ```text
 GET /health
 → { status: "Healthy", checks: { database: "Healthy" } }
-```
+
+```## 10. Quyết định nghiệp vụ Auth (Module 1)
+| # | Vấn đề | Quyết định |
+|---|--------|-----------|
+| 1 | Tài khoản bị khóa (`IsActive = false`) | Login và Refresh trả **403** "Tài khoản đã bị khóa". Access token còn hạn (tối đa 15 phút) vẫn dùng được — chấp nhận có chủ đích. |
+| 2 | Tạo Shipper / đổi Role | Register luôn ra `Customer`. Chỉ Admin được nâng `Customer → Shipper` qua endpoint riêng (sẽ làm ở Module Users). Không có API nào tạo `Admin`; Admin chỉ tạo qua seed. |
+| 3 | Refresh token | **1 phiên đăng nhập / user** (1 cột `RefreshToken`). Đăng nhập thiết bị mới sẽ đăng xuất thiết bị cũ — giới hạn MVP. Mỗi lần Refresh **xoay vòng** (token cũ hết hiệu lực). Token lưu dạng **SHA-256 hash**, không lưu plaintext. |
+| 4 | Logout | Xóa hash refresh token. Access token còn hạn 15 phút — chấp nhận. |
+| 5 | Email | Trim + lowercase trước khi lưu và so sánh (đăng ký, đăng nhập). |
+| 6 | Đổi mật khẩu / quên mật khẩu | **Không có trong MVP** (quên mật khẩu đã ở v2.0). Đổi mật khẩu đăng nhập được xem là v2. |
+| 7 | Độ mạnh mật khẩu | Giữ tối thiểu 6 ký tự cho đồ án; ghi nhận là rủi ro đã biết. |
+| 8 | Đăng nhập sai | Luôn trả cùng một thông báo "Email hoặc mật khẩu không đúng" (401), không tiết lộ email có tồn tại hay không. |
+| 9 | Đăng ký | Trả về token luôn (tự đăng nhập), HTTP 201. |
