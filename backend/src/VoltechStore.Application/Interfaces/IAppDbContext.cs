@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using VoltechStore.Application.DTOs.Orders;
 using VoltechStore.Domain.Entities;
 
 namespace VoltechStore.Application.Interfaces;
@@ -19,5 +20,9 @@ public interface IAppDbContext
 
     DatabaseFacade Database { get; }
     Task<bool> LockCartOwnerAsync(int userId, CancellationToken cancellationToken);
+    Task<bool> LockOrderAsync(int orderId, CancellationToken cancellationToken);
+    Task<ReservedProduct?> ReserveOrderStockAsync(int productId, int quantity, CancellationToken cancellationToken);
+    Task RestoreOrderStockAsync(int productId, int quantity, CancellationToken cancellationToken);
+    Task<long> NextOrderNumberAsync(CancellationToken cancellationToken);
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

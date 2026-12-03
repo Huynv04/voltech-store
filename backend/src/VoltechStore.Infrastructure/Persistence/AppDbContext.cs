@@ -1,5 +1,6 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using VoltechStore.Application.DTOs.Orders;
 using VoltechStore.Application.Interfaces;
 using VoltechStore.Domain.Entities;
 
@@ -28,6 +29,50 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 $"SELECT id FROM users WHERE id = {userId} FOR NO KEY UPDATE")
             .ToListAsync(cancellationToken);
         return users.Count > 0;
+    }
+
+    public async Task<bool> LockOrderAsync(int orderId, CancellationToken ct)
+    {
+        EnsureTransaction();
+        var rows = await Database.SqlQuery<int>(
+            $"SELECT id FROM orders WHERE id = {orderId} FOR NO KEY UPDATE").ToListAsync(ct);
+        return rows.Count == 1;
+    }
+
+    public async Task<ReservedProduct?> ReserveOrderStockAsync(int productId, int quantity, CancellationToken ct)
+    {
+        EnsureTransaction();
+        var rows = await Database.SqlQuery<ReservedProduct>($"""
+            UPDATE products
+            SET stock_quantity = stock_quantity - {quantity}, updated_at = now()
+            WHERE id = {productId} AND is_active AND NOT is_deleted AND stock_quantity >= {quantity}
+            RETURNING name, COALESCE(discount_price, price) AS unit_price
+            """).ToListAsync(ct);
+        return rows.SingleOrDefault();
+    }
+
+    public async Task RestoreOrderStockAsync(int productId, int quantity, CancellationToken ct)
+    {
+        EnsureTransaction();
+        var affected = await Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE products
+            SET stock_quantity = stock_quantity + {quantity}, updated_at = now()
+            WHERE id = {productId}
+            """, ct);
+        if (affected != 1)
+            throw new InvalidOperationException("Không tìm thấy sản phẩm cần hoàn kho.");
+    }
+
+    public async Task<long> NextOrderNumberAsync(CancellationToken ct)
+    {
+        var rows = await Database.SqlQueryRaw<long>("SELECT nextval('order_code_seq')").ToListAsync(ct);
+        return rows.Single();
+    }
+
+    private void EnsureTransaction()
+    {
+        if (Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Thao tác đơn hàng yêu cầu transaction đang mở.");
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
