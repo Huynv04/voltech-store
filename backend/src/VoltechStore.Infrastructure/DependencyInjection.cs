@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<CloudinaryImageUploader>();
         services.AddScoped<IAvatarUploader>(sp => sp.GetRequiredService<CloudinaryImageUploader>());
         services.AddScoped<IProductImageUploader>(sp => sp.GetRequiredService<CloudinaryImageUploader>());
+        services.AddScoped<IDeliveryProofUploader>(sp => sp.GetRequiredService<CloudinaryImageUploader>());
 
         return services;
     }

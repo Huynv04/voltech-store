@@ -9,7 +9,7 @@ namespace VoltechStore.Infrastructure.Services;
 
 public sealed class CloudinaryImageUploader(
     IConfiguration configuration,
-    ILogger<CloudinaryImageUploader> logger) : IAvatarUploader, IProductImageUploader
+    ILogger<CloudinaryImageUploader> logger) : IAvatarUploader, IProductImageUploader, IDeliveryProofUploader
 {
     Task<string> IAvatarUploader.UploadAsync(int userId, Stream image, string extension, CancellationToken ct)
         => UploadAsync("users/avatars", userId, image, extension,
@@ -21,6 +21,28 @@ public sealed class CloudinaryImageUploader(
 
     private async Task<string> UploadAsync(
         string folder, int ownerId, Stream image, string extension, Transformation transformation, CancellationToken ct)
+        => (await UploadAssetAsync(folder, ownerId, image, extension, transformation, "upload", ct)).SecureUrl.AbsoluteUri;
+
+    public async Task<UploadedDeliveryProof> UploadAsync(int orderId, DeliveryProofUpload file, CancellationToken ct)
+    {
+        await using var image = file.OpenReadStream();
+        var result = await UploadAssetAsync($"orders/pod/{orderId}", orderId, image, file.Extension,
+            new Transformation().Width(2400).Height(2400).Crop("limit"), "authenticated", ct);
+        return new UploadedDeliveryProof(result.SecureUrl.AbsoluteUri, result.PublicId);
+    }
+
+    public async Task DeleteAsync(UploadedDeliveryProof image, CancellationToken ct)
+    {
+        var result = await CreateClient().DestroyAsync(new DeletionParams(image.PublicId)
+        {
+            Type = "authenticated",
+            ResourceType = ResourceType.Image
+        }).WaitAsync(ct);
+        if (result.Error is not null || result.Result is not ("ok" or "not found"))
+            throw new ImageUploadException("Không thể dọn ảnh PoD chưa được lưu.");
+    }
+
+    private Cloudinary CreateClient()
     {
         var cloudName = configuration["Cloudinary:CloudName"];
         var apiKey = configuration["Cloudinary:ApiKey"];
@@ -32,13 +54,21 @@ public sealed class CloudinaryImageUploader(
             throw new ImageUploadException("Dịch vụ lưu ảnh chưa được cấu hình.");
         }
 
-        var cloudinary = new Cloudinary(new Account(cloudName, apiKey, apiSecret));
+        return new Cloudinary(new Account(cloudName, apiKey, apiSecret));
+    }
+
+    private async Task<ImageUploadResult> UploadAssetAsync(
+        string folder, int ownerId, Stream image, string extension,
+        Transformation transformation, string type, CancellationToken ct)
+    {
+        var cloudinary = CreateClient();
         var upload = new ImageUploadParams
         {
             File = new FileDescription($"image.{extension}", image),
             Folder = folder,
             PublicId = $"{ownerId}-{Guid.NewGuid():N}",
             Format = "webp",
+            Type = type,
             Transformation = transformation
         };
 
@@ -56,10 +86,11 @@ public sealed class CloudinaryImageUploader(
             throw new ImageUploadException("Dịch vụ lưu ảnh phản hồi quá chậm.");
         }
 
-        if (result.Error is not null || result.SecureUrl is not { Scheme: "https" } url)
+        if (result.Error is not null || result.SecureUrl is not { Scheme: "https" } ||
+            string.IsNullOrWhiteSpace(result.PublicId))
         {
             var reason = result.Error is null
-                ? "MissingHttpsUrl"
+                ? "MissingHttpsUrlOrPublicId"
                 : ClassifyError(result.Error.Message);
             logger.LogWarning(
                 "Cloudinary image upload failed. Upstream HTTP status: {CloudinaryStatus}. Reason: {CloudinaryReason}.",
@@ -67,7 +98,7 @@ public sealed class CloudinaryImageUploader(
             throw new ImageUploadException("Dịch vụ lưu ảnh không thể xử lý ảnh.");
         }
 
-        return url.AbsoluteUri;
+        return result;
     }
 
     private static string ClassifyError(string? message)
