@@ -18,5 +18,6 @@ public interface IAppDbContext
     DbSet<DeliveryProof> DeliveryProofs { get; }
 
     DatabaseFacade Database { get; }
+    Task<bool> LockCartOwnerAsync(int userId, CancellationToken cancellationToken);
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

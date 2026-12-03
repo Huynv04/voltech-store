@@ -19,6 +19,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
     public DbSet<DeliveryProof> DeliveryProofs => Set<DeliveryProof>();
 
+    public async Task<bool> LockCartOwnerAsync(int userId, CancellationToken cancellationToken)
+    {
+        if (Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Cart owner lock requires an open transaction.");
+
+        var users = await Database.SqlQuery<int>(
+                $"SELECT id FROM users WHERE id = {userId} FOR NO KEY UPDATE")
+            .ToListAsync(cancellationToken);
+        return users.Count > 0;
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
