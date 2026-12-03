@@ -21,6 +21,7 @@ export class Auth {
 
   readonly user = computed(() => this.session()?.user ?? null);
   readonly accessToken = computed(() => this.session()?.accessToken ?? null);
+  readonly accessTokenExpiresAt = computed(() => this.session()?.expiresAt ?? null);
 
   get sessionVersion(): number {
     return this.version;

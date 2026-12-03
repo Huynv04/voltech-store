@@ -73,6 +73,12 @@
             <a class="button button-primary" routerLink="/auth/login" [queryParams]="{ returnUrl: '/cart' }">
               Đăng nhập để lưu giỏ
             </a>
+          } @else {
+            @if (canCheckout()) {
+              <a class="button button-primary" routerLink="/checkout">Tiến hành đặt hàng</a>
+            } @else {
+              <p class="muted">Điều chỉnh hoặc xóa các sản phẩm không đủ hàng để đặt hàng.</p>
+            }
           }
           <a class="button button-outline" routerLink="/products">Tiếp tục mua sắm</a>
         </aside>

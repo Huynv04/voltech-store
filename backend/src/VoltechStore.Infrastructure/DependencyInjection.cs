@@ -24,6 +24,7 @@ public static class DependencyInjection
             .UseSnakeCaseNamingConvention());
 
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+        services.AddScoped<IPaymentGateway, VnPayGateway>();
         services.AddScoped<IProductTextSearch, PostgresProductTextSearch>();
 
         // 2. JWT settings (validate ở AddJwtAuthentication trong Api)
@@ -36,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IAvatarUploader>(sp => sp.GetRequiredService<CloudinaryImageUploader>());
         services.AddScoped<IProductImageUploader>(sp => sp.GetRequiredService<CloudinaryImageUploader>());
         services.AddScoped<IDeliveryProofUploader>(sp => sp.GetRequiredService<CloudinaryImageUploader>());
+        services.AddScoped<IDeliveryProofAccess>(sp => sp.GetRequiredService<CloudinaryImageUploader>());
 
         return services;
     }

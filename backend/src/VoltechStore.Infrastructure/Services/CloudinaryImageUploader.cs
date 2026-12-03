@@ -2,6 +2,7 @@ using CloudinaryDotNet;
 using CloudinaryDotNet.Actions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using System.Text.RegularExpressions;
 using VoltechStore.Application.Interfaces;
 using VoltechStore.Domain.Exceptions;
 
@@ -9,7 +10,7 @@ namespace VoltechStore.Infrastructure.Services;
 
 public sealed class CloudinaryImageUploader(
     IConfiguration configuration,
-    ILogger<CloudinaryImageUploader> logger) : IAvatarUploader, IProductImageUploader, IDeliveryProofUploader
+    ILogger<CloudinaryImageUploader> logger) : IAvatarUploader, IProductImageUploader, IDeliveryProofUploader, IDeliveryProofAccess
 {
     Task<string> IAvatarUploader.UploadAsync(int userId, Stream image, string extension, CancellationToken ct)
         => UploadAsync("users/avatars", userId, image, extension,
@@ -40,6 +41,20 @@ public sealed class CloudinaryImageUploader(
         }).WaitAsync(ct);
         if (result.Error is not null || result.Result is not ("ok" or "not found"))
             throw new ImageUploadException("Không thể dọn ảnh PoD chưa được lưu.");
+    }
+
+    public string CreatePreviewUrl(int orderId, string storedUrl)
+    {
+        var cloud = configuration["Cloudinary:CloudName"];
+        var folder = FormattableString.Invariant($"orders/pod/{orderId}");
+        var prefix = $"/{Regex.Escape(cloud ?? string.Empty)}/image/authenticated/";
+        var pattern = FormattableString.Invariant($@"\A{prefix}(?:v\d+/)?({folder}/{orderId}-[a-f0-9]{{32}})\.webp\z");
+        if (!Uri.TryCreate(storedUrl, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
+            uri.Host != "res.cloudinary.com" || Regex.Match(uri.AbsolutePath, pattern) is not { Success: true } match)
+            throw new ImageUploadException("Đường dẫn ảnh PoD không hợp lệ.");
+
+        return CreateClient().DownloadPrivate(match.Groups[1].Value, attachment: false, format: "webp",
+            type: "authenticated", expiresAt: DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds());
     }
 
     private Cloudinary CreateClient()

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { CartItem, CartService, cartErrorMessage } from '../../core/stores/cart';
@@ -13,6 +13,8 @@ import { formatVnd } from '../../shared/format-vnd';
 })
 export class CartComponent {
   protected readonly cart = inject(CartService);
+  protected readonly canCheckout = computed(() =>
+    !this.cart.busy() && this.cart.summary().items.every((item) => item.canFulfill));
   protected readonly formatVnd = formatVnd;
   protected readonly error = signal('');
   protected readonly failedImages = signal<ReadonlySet<string>>(new Set());

@@ -13,6 +13,9 @@
         </a>
       }
       @if (user(); as currentUser) {
+        @if (currentUser.role === 'Customer') {
+          <a class="nav-link" routerLink="/account/orders" routerLinkActive="is-active">Đơn hàng</a>
+        }
         <a class="nav-link account-link" [routerLink]="accountRoute(currentUser.role)"
            routerLinkActive="is-active" ariaCurrentWhenActive="page">
           {{ currentUser.fullName }}

@@ -3,5 +3,7 @@
     "target": "https://localhost:7276",
     "secure": false,
     "changeOrigin": true
-  }
+  },
+  "/orderHub": { "target": "https://localhost:7276", "secure": false, "changeOrigin": true, "ws": true },
+  "/orderHub/**": { "target": "https://localhost:7276", "secure": false, "changeOrigin": true, "ws": true }
 }

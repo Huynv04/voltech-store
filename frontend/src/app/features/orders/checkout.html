@@ -1,0 +1,54 @@
+<div class="order-shell">
+  <a class="text-link" routerLink="/cart">← Giỏ hàng</a>
+  <h1>Đặt hàng</h1>
+  @if (cart.status() === 'loading') {
+    <p class="panel" role="status">Đang tải giỏ hàng…</p>
+  } @else if (!canSubmit()) {
+    <div class="panel">
+      <p>Giỏ hàng chưa sẵn sàng đặt. Kiểm tra lại sản phẩm và tồn kho trong giỏ.</p>
+      <a class="button button-outline" routerLink="/cart">Xem giỏ hàng</a>
+    </div>
+  } @else {
+    <form class="checkout-grid" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <section class="panel fields" aria-labelledby="shipping-heading">
+        <h2 id="shipping-heading">Thông tin giao hàng</h2>
+        <label for="receiver-name">Tên người nhận</label>
+        <input id="receiver-name" formControlName="receiverName" autocomplete="name" maxlength="150" />
+        @if (form.controls.receiverName.touched && form.controls.receiverName.invalid) {
+          <p class="error">Nhập tên người nhận từ 2 đến 150 ký tự.</p>
+        }
+        <label for="receiver-phone">Số điện thoại</label>
+        <input id="receiver-phone" type="tel" formControlName="receiverPhone" autocomplete="tel-national" />
+        @if (form.controls.receiverPhone.touched && form.controls.receiverPhone.invalid) {
+          <p class="error">Nhập số điện thoại Việt Nam hợp lệ.</p>
+        }
+        <label for="shipping-address">Địa chỉ giao hàng</label>
+        <textarea id="shipping-address" rows="2" formControlName="shippingAddress" autocomplete="street-address" maxlength="500"></textarea>
+        @if (form.controls.shippingAddress.touched && form.controls.shippingAddress.invalid) {
+          <p class="error">Địa chỉ cần có ít nhất 10 ký tự.</p>
+        }
+        <label for="order-note">Ghi chú (tùy chọn)</label>
+        <textarea id="order-note" rows="2" formControlName="orderNote" maxlength="500"></textarea>
+        <fieldset>
+          <legend>Phương thức thanh toán</legend>
+          <label class="choice"><input type="radio" formControlName="paymentMethod" value="COD" /> Thanh toán khi nhận hàng</label>
+          <label class="choice"><input type="radio" formControlName="paymentMethod" value="VNPay" /> VNPay Sandbox</label>
+        </fieldset>
+      </section>
+
+      <aside class="panel summary" aria-labelledby="checkout-total">
+        <h2 id="checkout-total">Đơn hàng của bạn</h2>
+        <ul>
+          @for (item of cart.summary().items; track item.productId) {
+            <li class="line"><span>{{ item.name }} × {{ item.quantity }}</span><span>{{ formatVnd(item.lineTotal) }}</span></li>
+          }
+        </ul>
+        <div class="total"><span>Tạm tính</span><strong>{{ formatVnd(cart.summary().subtotal) }}</strong></div>
+        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+        <button class="button button-primary" type="submit" [disabled]="busy()">
+          {{ busy() ? 'Đang xử lý…' : form.controls.paymentMethod.value === 'VNPay' ? 'Đặt hàng và mở VNPay' : 'Đặt hàng COD' }}
+        </button>
+      </aside>
+    </form>
+  }
+</div>

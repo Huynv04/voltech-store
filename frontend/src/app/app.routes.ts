@@ -49,27 +49,31 @@ export const routes: Routes = [
         data: { heading: 'Tài khoản của bạn' },
         loadComponent: workspace,
       },
+      {
+        path: 'orders',
+        canActivate: [(_route, state) => requireUser(state.url, 'Customer')],
+        title: 'Đơn hàng | VoltTech Store',
+        loadComponent: () => import('./features/orders/order-history').then((m) => m.OrderHistoryComponent),
+      },
     ],
   },
   {
     path: 'checkout',
     canActivate: [(_route, state) => requireUser(state.url, 'Customer')],
     title: 'Đặt hàng | VoltTech Store',
-    data: { heading: 'Đặt hàng', message: 'Tính năng đặt hàng sẽ có trong module Checkout.' },
-    loadComponent: workspace,
+    loadComponent: () => import('./features/orders/checkout').then((m) => m.CheckoutComponent),
+  },
+  {
+    path: 'payment/vnpay/return',
+    canActivate: [(_route, state) => requireUser(state.url, 'Customer')],
+    title: 'Kết quả thanh toán | VoltTech Store',
+    loadComponent: () => import('./features/orders/payment-callback').then((m) => m.PaymentCallbackComponent),
   },
   {
     path: 'admin',
     canActivate: [adminGuard],
     canActivateChild: [adminGuard],
-    children: [
-      {
-        path: '',
-        title: 'Quản trị | VoltTech Store',
-        data: { heading: 'Khu vực quản trị' },
-        loadComponent: workspace,
-      },
-    ],
+    loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
   },
   {
     path: 'shipper',

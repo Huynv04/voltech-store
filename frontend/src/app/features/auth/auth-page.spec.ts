@@ -76,5 +76,6 @@ describe('Auth forms', () => {
     backend.expectOne('/api/auth/login').flush(session);
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/checkout');
+    backend.expectOne('/api/cart').flush({ items: [], subtotal: 0, totalQuantity: 0 });
   });
 });

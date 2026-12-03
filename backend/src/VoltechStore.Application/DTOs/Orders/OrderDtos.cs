@@ -21,3 +21,5 @@ public sealed record OrderDto(
     IReadOnlyList<OrderLineDto> Items);
 
 public sealed record ReservedProduct(string Name, decimal UnitPrice);
+
+public sealed record OrderPage(IReadOnlyList<OrderDto> Items, int Page, bool HasMore);

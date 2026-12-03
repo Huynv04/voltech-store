@@ -11,6 +11,20 @@ public sealed class OrderService(IAppDbContext db)
 {
     private const decimal MaxOrderAmount = 9_999_999_999_999_999.99m;
 
+    public async Task<OrderPage> ListForCustomerAsync(int userId, int page, CancellationToken ct)
+    {
+        const int pageSize = 10;
+        var orders = await db.Orders.AsNoTracking().Where(o => o.UserId == userId)
+            .OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize + 1).Include(o => o.Details).ToListAsync(ct);
+        return new OrderPage(orders.Take(pageSize).Select(ToDto).ToArray(), page, orders.Count > pageSize);
+    }
+
+    public async Task<OrderDto> GetForCustomerAsync(int userId, int id, CancellationToken ct)
+        => ToDto(await db.Orders.AsNoTracking().Include(o => o.Details)
+            .SingleOrDefaultAsync(o => o.UserId == userId && o.Id == id, ct)
+            ?? throw new KeyNotFoundException("Không tìm thấy đơn hàng."));
+
     public async Task<OrderDto> CreateAsync(int userId, CreateOrderRequest request, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -179,7 +193,7 @@ public sealed class OrderService(IAppDbContext db)
         await db.SaveChangesAsync(ct);
     }
 
-    private static OrderDto ToDto(Order order) => new(
+    internal static OrderDto ToDto(Order order) => new(
         order.Id, order.OrderCode, order.OrderStatus.ToString(), order.PaymentStatus.ToString(),
         order.PaymentMethod.ToString(), order.TotalAmount, order.CreatedAt, order.ExpiresAt,
         order.Details.OrderBy(d => d.ProductId).Select(d => new OrderLineDto(

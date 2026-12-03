@@ -1,0 +1,59 @@
+<div class="order-shell">
+  <header class="heading">
+    <h1>Lịch sử đơn hàng</h1>
+    <button class="button button-outline" type="button" [disabled]="busy() !== null" (click)="load()">Tải lại</button>
+  </header>
+  @if (notice === 'created') { <p class="panel" role="status">Đã tạo đơn hàng.</p> }
+  @if (notice === 'payment-unavailable') {
+    <p class="panel" role="status">Đơn đã được tạo. Nếu còn hạn, chọn Thanh toán lại để mở VNPay.</p>
+  }
+  @if (error()) { <p class="panel error" role="alert">{{ error() }}</p> }
+  @let view = state();
+  @if (view.kind === 'loading') { <p class="panel" role="status">Đang tải đơn hàng…</p> }
+  @if (view.kind === 'error') { <p class="panel error" role="alert">Chưa tải được lịch sử đơn.</p> }
+  @if (view.kind === 'ready') {
+    @for (order of view.page.items; track order.id) {
+      <article class="panel order-card">
+        <header class="heading">
+          <div><h2>{{ order.orderCode }}</h2><p class="muted">{{ formatDate(order.createdAt) }}</p></div>
+          <div class="badges">
+            <span>{{ orderLabels[order.orderStatus] }}</span>
+            <span>{{ order.paymentMethod }} · {{ paymentLabels[order.paymentStatus] }}</span>
+          </div>
+        </header>
+        <ul>
+          @for (item of order.items; track item.productId) {
+            <li class="line"><span>{{ item.productNameSnapshot }} × {{ item.quantity }}</span>
+              <span>{{ formatVnd(item.unitPriceAtPurchase * item.quantity) }}</span></li>
+          }
+        </ul>
+        <div class="total"><span>Tổng tiền</span><strong>{{ formatVnd(order.totalAmount) }}</strong></div>
+        <div class="actions">
+          @if (canPay(order)) {
+            <button class="button button-primary" type="button" [disabled]="busy() !== null" (click)="run(order, 'pay')">Thanh toán lại</button>
+          }
+          @if (canCancel(order)) {
+            @if (confirming() === order.id) {
+              <button class="button button-outline" type="button" [disabled]="busy() !== null" (click)="run(order, 'cancel')">Xác nhận hủy</button>
+              <button class="button button-outline" type="button" (click)="confirming.set(null)">Giữ đơn</button>
+            } @else {
+              <button class="button button-outline" type="button" [disabled]="busy() !== null" (click)="confirming.set(order.id)">Hủy đơn</button>
+            }
+          }
+          @if (order.orderStatus === 'Delivered') {
+            <button class="button button-primary" type="button" [disabled]="busy() !== null" (click)="run(order, 'complete')">Đã nhận hàng</button>
+          }
+        </div>
+      </article>
+    } @empty {
+      <div class="panel"><p>Chưa có đơn hàng ở trang này.</p><a class="text-link" routerLink="/products">Khám phá sản phẩm</a></div>
+    }
+    @if (view.page.page > 1 || view.page.hasMore) {
+      <nav class="actions pager" aria-label="Phân trang đơn hàng">
+        <button class="button button-outline" [disabled]="view.page.page === 1 || busy() !== null" (click)="load(view.page.page - 1)">Trang trước</button>
+        <span>Trang {{ view.page.page }}</span>
+        <button class="button button-outline" [disabled]="!view.page.hasMore || busy() !== null" (click)="load(view.page.page + 1)">Trang sau</button>
+      </nav>
+    }
+  }
+</div>
