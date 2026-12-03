@@ -6,6 +6,7 @@
     </a>
 
     <div class="nav-actions">
+      <a class="nav-link" routerLink="/products" routerLinkActive="is-active" ariaCurrentWhenActive="page">Sản phẩm</a>
       @if (user(); as currentUser) {
         <a class="nav-link account-link" [routerLink]="accountRoute(currentUser.role)"
            routerLinkActive="is-active" ariaCurrentWhenActive="page">

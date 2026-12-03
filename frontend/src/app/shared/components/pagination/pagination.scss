@@ -1,0 +1,11 @@
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem 1rem;
+  margin-block: 1.5rem 0;
+  color: var(--ink-muted);
+}
+
+.pagination button:disabled { cursor: default; }

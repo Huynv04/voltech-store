@@ -1,0 +1,71 @@
+<div class="storefront">
+  <section class="hero" aria-labelledby="home-heading">
+    <div class="hero-copy">
+      <h1 id="home-heading">Công nghệ cho góc làm việc của bạn</h1>
+      <p>Khám phá laptop, tai nghe và phụ kiện tại VoltTech Store.</p>
+      <a class="button hero-cta" routerLink="/products">Khám phá sản phẩm <span aria-hidden="true">→</span></a>
+    </div>
+    <img class="hero-image" src="/images/storefront-hero.jpg" alt="" width="1200" height="800" fetchpriority="high" />
+  </section>
+
+  <section class="catalog-section" aria-labelledby="categories-heading">
+    <h2 id="categories-heading">Danh mục nổi bật</h2>
+    @let categoryState = categories();
+    @if (categoryState.status === 'ready') {
+      @if (categoryState.data.length) {
+        <ul class="category-grid">
+          @for (category of categoryState.data; track category.id) {
+            <li>
+              <button type="button" class="category-button" aria-controls="san-pham" [attr.aria-pressed]="selectedCategory() === category.id"
+                      (click)="selectCategory(category.id)">
+                <span>
+                  <strong>{{ category.name }}</strong>
+                  @if (category.description) { <small>{{ category.description }}</small> }
+                </span>
+                <span class="category-arrow" aria-hidden="true">↗</span>
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="notice">Chưa có danh mục.</p>
+      }
+    } @else if (categoryState.status === 'error') {
+      <div class="notice">
+        <p role="status">Chưa tải được danh mục.</p>
+        <button class="button button-outline" type="button" (click)="retryCategories()">Tải lại danh mục</button>
+      </div>
+    } @else {
+      <p class="notice" role="status">Đang tải danh mục…</p>
+    }
+  </section>
+
+  <section class="catalog-section" id="san-pham" aria-labelledby="products-heading">
+    <div class="section-heading">
+      <h2 id="products-heading">Sản phẩm mới</h2>
+      <a routerLink="/products" [queryParams]="{ categoryId: selectedCategory() }">Xem tất cả</a>
+      @if (selectedCategory() !== null) {
+        <button class="button button-outline" type="button" (click)="selectCategory(null)">Bỏ lọc danh mục</button>
+      }
+    </div>
+    @let productState = products();
+    @if (productState.status === 'ready') {
+      @if (productState.data.items.length) {
+        <div class="product-grid">
+          @for (product of productState.data.items; track product.id) {
+            <app-product-card [product]="product" />
+          }
+        </div>
+      } @else {
+        <p class="notice" role="status">Chưa có sản phẩm để hiển thị.</p>
+      }
+    } @else if (productState.status === 'error') {
+      <div class="notice">
+        <p role="status">Chưa tải được sản phẩm.</p>
+        <button class="button button-outline" type="button" (click)="retryProducts()">Tải lại sản phẩm</button>
+      </div>
+    } @else {
+      <p class="notice" role="status">Đang tải sản phẩm…</p>
+    }
+  </section>
+</div>

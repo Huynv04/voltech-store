@@ -1,0 +1,118 @@
+<div class="catalog">
+  <header class="catalog-header">
+    <h1>Sản phẩm</h1>
+    <div class="search" role="search">
+      <label for="catalog-search">Tìm theo tên hoặc SKU</label>
+      <input id="catalog-search" type="search" [formControl]="search" maxlength="100"
+             placeholder="Ví dụ: ThinkPad, tai nghe…" />
+    </div>
+  </header>
+
+  <div class="catalog-layout">
+    <aside class="sidebar" aria-labelledby="filter-heading">
+      <h2 id="filter-heading">Bộ lọc</h2>
+      <form [formGroup]="filters" (ngSubmit)="applyFilters()" novalidate>
+        <div class="field">
+          <label for="category-filter">Danh mục</label>
+          @let categoryState = categories();
+          <select id="category-filter" formControlName="categoryId">
+            <option [ngValue]="null">Tất cả danh mục</option>
+            @if (categoryState.status === 'ready') {
+              @for (category of categoryState.data; track category.id) {
+                <option [ngValue]="category.id">{{ category.name }}</option>
+              }
+            }
+          </select>
+          @if (categoryState.status === 'error') {
+            <button type="button" class="text-button" (click)="retryCategories()">Tải lại danh mục</button>
+          } @else if (categoryState.status === 'loading') {
+            <p class="muted" role="status">Đang tải danh mục…</p>
+          }
+        </div>
+
+        <fieldset>
+          <legend>Khoảng giá (₫)</legend>
+          <div class="price-range">
+            <div class="field">
+              <label for="min-price">Từ</label>
+              <input id="min-price" type="number" min="0" step="1" inputmode="numeric" formControlName="minPrice" />
+            </div>
+            <div class="field">
+              <label for="max-price">Đến</label>
+              <input id="max-price" type="number" min="0" step="1" inputmode="numeric" formControlName="maxPrice" />
+            </div>
+          </div>
+          @if (filters.touched && filters.hasError('invalidPrice')) {
+            <p class="validation" role="alert">Nhập giá bằng số nguyên không âm.</p>
+          } @else if (filters.touched && filters.hasError('reversedPrice')) {
+            <p class="validation" role="alert">Giá tối đa phải lớn hơn hoặc bằng giá tối thiểu.</p>
+          }
+        </fieldset>
+
+        <div class="field">
+          <label for="stock-filter">Tồn kho</label>
+          <select id="stock-filter" formControlName="stock">
+            <option value="all">Tất cả</option>
+            <option value="in">Còn hàng</option>
+            <option value="out">Hết hàng</option>
+          </select>
+        </div>
+        <div class="filter-actions">
+          <button class="button button-primary" type="submit">Áp dụng</button>
+          <button class="text-button" type="button" (click)="reset()">Xóa tất cả</button>
+        </div>
+      </form>
+    </aside>
+
+    <section class="results" aria-label="Kết quả sản phẩm">
+      @let state = products();
+      <div class="results-bar">
+        <p class="result-count" aria-live="polite">
+          @if (state.status === 'ready') { {{ state.data.totalCount }} sản phẩm }
+          @else { Kết quả }
+        </p>
+        <div class="sort">
+          <label for="catalog-sort">Sắp xếp</label>
+          <select id="catalog-sort" #sortMenu [value]="query().sort" (change)="changeSort(sortMenu.value)">
+            <option value="newest">Mới nhất</option>
+            <option value="priceAsc">Giá tăng dần</option>
+            <option value="priceDesc">Giá giảm dần</option>
+          </select>
+        </div>
+      </div>
+      @switch (state.status) {
+        @case ('loading') {
+          <p class="notice" role="status">Đang tải sản phẩm…</p>
+        }
+        @case ('error') {
+          <div class="notice" role="status">
+            <p>Chưa tải được sản phẩm.</p>
+            <button class="button button-outline" type="button" (click)="retryProducts()">Thử lại</button>
+          </div>
+        }
+        @case ('ready') {
+          @if (state.data.items.length) {
+            <div class="product-grid">
+              @for (product of state.data.items; track product.id) {
+                <app-product-card [product]="product" />
+              }
+            </div>
+            @if (pageCount() > 1) {
+              <app-pagination [page]="state.data.page" [pageCount]="pageCount()" (pageChange)="changePage($event)" />
+            }
+          } @else if (state.data.totalCount > 0) {
+            <div class="notice">
+              <p>Trang này không còn sản phẩm.</p>
+              <button class="button button-outline" type="button" (click)="changePage(1)">Về trang đầu</button>
+            </div>
+          } @else {
+            <div class="notice">
+              <p>Không tìm thấy sản phẩm phù hợp.</p>
+              <button class="button button-outline" type="button" (click)="reset()">Xóa tìm kiếm và bộ lọc</button>
+            </div>
+          }
+        }
+      }
+    </section>
+  </div>
+</div>

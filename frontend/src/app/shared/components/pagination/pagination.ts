@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 
 @Component({
   selector: 'app-pagination',
@@ -6,4 +6,8 @@ import { Component } from '@angular/core';
   templateUrl: './pagination.html',
   styleUrl: './pagination.scss',
 })
-export class Pagination {}
+export class Pagination {
+  readonly page = input.required<number>();
+  readonly pageCount = input.required<number>();
+  readonly pageChange = output<number>();
+}

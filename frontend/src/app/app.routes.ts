@@ -13,6 +13,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
   },
   {
+    path: 'products',
+    title: 'Sản phẩm | VoltTech Store',
+    loadComponent: () =>
+      import('./features/catalog/product-catalog').then((m) => m.ProductCatalogComponent),
+  },
+  {
     path: 'auth',
     canActivateChild: [guestGuard],
     loadChildren: () => import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),

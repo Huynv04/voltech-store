@@ -1,1 +1,21 @@
-<p>product-card works!</p>
+<article class="product-card">
+  <div class="product-media">
+    @if (imageUrl(); as url) {
+      <img [src]="url" [alt]="product().name" loading="lazy" decoding="async" (error)="imageFailed(url)" />
+    } @else {
+      <span>Chưa có ảnh</span>
+    }
+  </div>
+  <div class="product-info">
+    <p class="stock" [class.unavailable]="product().stockQuantity === 0">
+      {{ product().stockQuantity > 0 ? 'Còn hàng' : 'Hết hàng' }}
+    </p>
+    <h3>{{ product().name }}</h3>
+    <p class="product-price">
+      <strong>{{ pricing().current }}</strong>
+      @if (pricing().original; as original) {
+        <s [attr.aria-label]="'Giá gốc ' + original">{{ original }}</s>
+      }
+    </p>
+  </div>
+</article>

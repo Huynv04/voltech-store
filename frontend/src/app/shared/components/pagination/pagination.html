@@ -1,1 +1,7 @@
-<p>pagination works!</p>
+<nav class="pagination" aria-label="Phân trang sản phẩm">
+  <button class="button button-outline" type="button" [disabled]="page() <= 1"
+          (click)="pageChange.emit(page() - 1)">Trang trước</button>
+  <span>Trang {{ page() }} / {{ pageCount() }}</span>
+  <button class="button button-outline" type="button" [disabled]="page() >= pageCount()"
+          (click)="pageChange.emit(page() + 1)">Trang sau</button>
+</nav>
