@@ -1,11 +1,11 @@
 import { Component, computed, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { CatalogProduct } from '../../../core/services/catalog';
-
-const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+import { formatVnd } from '../../format-vnd';
 
 @Component({
   selector: 'app-product-card',
-  imports: [],
+  imports: [RouterLink],
   templateUrl: './product-card.html',
   styleUrl: './product-card.scss',
 })
@@ -22,8 +22,8 @@ export class ProductCard {
     const { price, discountPrice } = this.product();
     const discounted = discountPrice !== null && discountPrice < price;
     return {
-      current: vnd.format(discounted ? discountPrice : price),
-      original: discounted ? vnd.format(price) : null,
+      current: formatVnd(discounted ? discountPrice : price),
+      original: discounted ? formatVnd(price) : null,
     };
   });
 

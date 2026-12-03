@@ -14,9 +14,16 @@ export const routes: Routes = [
   },
   {
     path: 'products',
+    pathMatch: 'full',
     title: 'Sản phẩm | VoltTech Store',
     loadComponent: () =>
       import('./features/catalog/product-catalog').then((m) => m.ProductCatalogComponent),
+  },
+  {
+    path: 'products/:id',
+    title: 'Chi tiết sản phẩm | VoltTech Store',
+    loadComponent: () =>
+      import('./features/product-detail/product-detail').then((m) => m.ProductDetailComponent),
   },
   {
     path: 'auth',

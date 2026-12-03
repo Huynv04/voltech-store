@@ -10,7 +10,7 @@
     <p class="stock" [class.unavailable]="product().stockQuantity === 0">
       {{ product().stockQuantity > 0 ? 'Còn hàng' : 'Hết hàng' }}
     </p>
-    <h3>{{ product().name }}</h3>
+    <h3><a class="product-link" [routerLink]="['/products', product().id]">{{ product().name }}</a></h3>
     <p class="product-price">
       <strong>{{ pricing().current }}</strong>
       @if (pricing().original; as original) {

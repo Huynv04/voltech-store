@@ -1,6 +1,7 @@
 :host { display: block; min-width: 0; }
 
 .product-card {
+  position: relative;
   display: flex;
   height: 100%;
   flex-direction: column;
@@ -8,6 +9,11 @@
   border: 1px solid var(--border);
   border-radius: 0.9rem;
   background: var(--surface);
+}
+
+.product-link {
+  &::after { position: absolute; inset: 0; content: ''; }
+  &:hover { text-decoration: underline; text-underline-offset: .16em; }
 }
 
 .product-media {

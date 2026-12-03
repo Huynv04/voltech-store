@@ -52,6 +52,10 @@ export class Catalog {
     return this.http.get<Category[]>(`${this.baseUrl}/categories`);
   }
 
+  getProduct(id: number) {
+    return this.http.get<CatalogProduct>(`${this.baseUrl}/products/${id}`);
+  }
+
   getNewestProducts(pageSize: number, categoryId: number | null = null) {
     return this.getProducts({ page: 1, pageSize, sort: 'newest', categoryId: categoryId ?? undefined });
   }

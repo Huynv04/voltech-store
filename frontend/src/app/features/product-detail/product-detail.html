@@ -1,0 +1,80 @@
+<div class="detail">
+  <a class="back-link" routerLink="/products">← Tất cả sản phẩm</a>
+  @if (product(); as item) {
+    <article class="product" aria-labelledby="product-name">
+      <section class="gallery" aria-label="Ảnh sản phẩm">
+        <div class="main-image">
+          @if (currentImage(); as url) {
+            <img [src]="url" [alt]="item.name" (error)="omitImage(url)" />
+          } @else {
+            <span>Chưa có ảnh sản phẩm</span>
+          }
+        </div>
+        @if (imageUrls().length > 1) {
+          <div class="thumbnails" aria-label="Chọn ảnh">
+            @for (url of imageUrls(); track url; let index = $index) {
+              <button type="button" [attr.aria-label]="'Xem ảnh ' + (index + 1)"
+                      [attr.aria-pressed]="currentImage() === url" (click)="selectImage(url)">
+                <img [src]="url" alt="" loading="lazy" (error)="omitImage(url)" />
+              </button>
+            }
+          </div>
+        }
+      </section>
+
+      <div class="product-summary">
+        <p class="sku">SKU {{ item.sku }}</p>
+        <h1 id="product-name">{{ item.name }}</h1>
+        <p class="pricing">
+          <strong>{{ formatVnd(salePrice()) }}</strong>
+          @if (salePrice() < item.price) {
+            <s [attr.aria-label]="'Giá gốc ' + formatVnd(item.price)">{{ formatVnd(item.price) }}</s>
+          }
+        </p>
+
+        <div class="quantity-panel">
+          @if (stock() > 0) {
+            <p id="stock-note" class="stock">Còn {{ stock() }} sản phẩm</p>
+            <label for="product-quantity">Số lượng</label>
+            <div class="stepper">
+              <button type="button" aria-label="Giảm số lượng" [disabled]="quantity() === 1"
+                      (click)="adjustQuantity(-1)">−</button>
+              <input #quantityInput id="product-quantity" type="number" min="1" [max]="stock()" step="1" inputmode="numeric"
+                     [value]="draftQuantity()" (input)="draftQuantity.set(quantityInput.value)"
+                     (blur)="adjustQuantity()" [attr.aria-invalid]="quantity() === null"
+                     [attr.aria-describedby]="quantity() === null ? 'stock-note quantity-error' : 'stock-note'" />
+              <button type="button" aria-label="Tăng số lượng" [disabled]="quantity() === stock()"
+                      (click)="adjustQuantity(1)">+</button>
+            </div>
+            @let value = subtotal();
+            @if (value !== null) {
+              <p class="subtotal" aria-live="polite">Tạm tính <strong>{{ formatVnd(value) }}</strong></p>
+            } @else {
+              <p id="quantity-error" class="validation" role="status">Nhập số nguyên từ 1 đến {{ stock() }}.</p>
+            }
+          } @else {
+            <p class="stock unavailable">Hết hàng</p>
+          }
+        </div>
+
+        @if (item.description.trim()) {
+          <section class="description" aria-labelledby="description-heading">
+            <h2 id="description-heading">Mô tả sản phẩm</h2>
+            <p>{{ item.description }}</p>
+          </section>
+        }
+      </div>
+    </article>
+  } @else {
+    @switch (state().status) {
+      @case ('loading') { <p class="notice" role="status">Đang tải sản phẩm…</p> }
+      @case ('missing') { <h1 class="notice">Không tìm thấy sản phẩm</h1> }
+      @case ('error') {
+        <div class="notice">
+          <p role="status">Chưa tải được chi tiết sản phẩm.</p>
+          <button type="button" class="button button-outline" (click)="retry()">Thử lại</button>
+        </div>
+      }
+    }
+  }
+</div>
