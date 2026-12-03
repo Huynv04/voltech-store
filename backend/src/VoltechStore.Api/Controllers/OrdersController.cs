@@ -2,6 +2,7 @@ using System.Security.Claims;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using VoltechStore.Api.Hubs;
 using VoltechStore.Application.DTOs.Orders;
 using VoltechStore.Application.Services;
 using VoltechStore.Domain.Enums;
@@ -11,7 +12,8 @@ namespace VoltechStore.Api.Controllers;
 [ApiController]
 [Route("api/orders")]
 [Authorize(Roles = nameof(UserRole.Customer) + "," + nameof(UserRole.Admin))]
-public sealed class OrdersController(OrderService orders, IValidator<CreateOrderRequest> validator) : ControllerBase
+public sealed class OrdersController(
+    OrderService orders, IValidator<CreateOrderRequest> validator, OrderNotifications notifications) : ControllerBase
 {
     [HttpPost]
     [Authorize(Roles = nameof(UserRole.Customer))]
@@ -22,6 +24,9 @@ public sealed class OrdersController(OrderService orders, IValidator<CreateOrder
             return ValidationProblem(new ValidationProblemDetails(result.ToDictionary()));
 
         var order = await orders.CreateAsync(GetUserId(), request, ct);
+        if (order.PaymentMethod == nameof(PaymentMethod.COD))
+            await notifications.NewOrderAsync(order);
+
         return StatusCode(StatusCodes.Status201Created, order);
     }
 

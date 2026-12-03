@@ -37,7 +37,7 @@ public sealed class ShipmentService(
             order.StartShipping();
         }, ct);
 
-    public async Task<ShipmentDto> DeliverAsync(int id, int shipperId,
+    public async Task<(ShipmentDto Shipment, int CustomerId)> DeliverAsync(int id, int shipperId,
         IReadOnlyList<DeliveryProofUpload> files, CancellationToken ct)
     {
         if (files.Count is < 1 or > 5)
@@ -72,7 +72,7 @@ public sealed class ShipmentService(
             await db.SaveChangesAsync(ct);
             commitStarted = true;
             await transaction.CommitAsync(ct);
-            return ToDto(order);
+            return (ToDto(order), order.UserId);
         }
         catch
         {

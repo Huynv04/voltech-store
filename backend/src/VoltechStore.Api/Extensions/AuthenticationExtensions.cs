@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using VoltechStore.Api.Hubs;
 using VoltechStore.Infrastructure.Settings;
 
 namespace VoltechStore.Api.Extensions;
@@ -44,7 +45,8 @@ public static class AuthenticationExtensions
                     {
                         var accessToken = context.Request.Query["access_token"];
                         if (!string.IsNullOrEmpty(accessToken) &&
-                            context.HttpContext.Request.Path.StartsWithSegments("/orderHub"))
+                            !context.Request.Headers.ContainsKey("Authorization") &&
+                            context.Request.Path == new PathString(OrderHub.Route))
                         {
                             context.Token = accessToken;
                         }

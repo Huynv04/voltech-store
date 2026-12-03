@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using VoltechStore.Api.Extensions;
+using VoltechStore.Api.Hubs;
 using VoltechStore.Api.Middlewares;
 using VoltechStore.Api.Workers;
 using VoltechStore.Application;
@@ -17,6 +18,8 @@ builder.Services.AddHostedService<OrderExpirationService>();
 builder.Services.AddHostedService<AutoCompleteService>();
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddControllers();
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<OrderNotifications>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -69,6 +72,7 @@ app.UseCors("FrontendPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");
+app.MapHub<OrderHub>(OrderHub.Route, options => options.CloseOnAuthenticationExpiration = true);
 app.MapControllers();
 
 app.Run();

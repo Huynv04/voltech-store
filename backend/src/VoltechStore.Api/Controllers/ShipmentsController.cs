@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VoltechStore.Api.Extensions;
+using VoltechStore.Api.Hubs;
 using VoltechStore.Application.DTOs.Orders;
 using VoltechStore.Application.Interfaces;
 using VoltechStore.Application.Services;
@@ -11,7 +12,7 @@ namespace VoltechStore.Api.Controllers;
 
 [ApiController]
 [Route("api/orders/{id:int}")]
-public sealed class ShipmentsController(ShipmentService shipments) : ControllerBase
+public sealed class ShipmentsController(ShipmentService shipments, OrderNotifications notifications) : ControllerBase
 {
     private const int MaxImageBytes = 10 * 1024 * 1024;
     private const int MaxRequestBytes = 5 * MaxImageBytes + 64 * 1024;
@@ -23,8 +24,12 @@ public sealed class ShipmentsController(ShipmentService shipments) : ControllerB
 
     [HttpPatch("assign-shipper")]
     [Authorize(Roles = nameof(UserRole.Admin))]
-    public Task<ShipmentDto> Assign(int id, AssignShipperRequest request, CancellationToken ct)
-        => shipments.AssignAsync(id, request.ShipperId, ct);
+    public async Task<ShipmentDto> Assign(int id, AssignShipperRequest request, CancellationToken ct)
+    {
+        var shipment = await shipments.AssignAsync(id, request.ShipperId, ct);
+        await notifications.AssignedAsync(shipment, request.ShipperId);
+        return shipment;
+    }
 
     [HttpPatch("start-shipping")]
     [Authorize(Roles = nameof(UserRole.Shipper))]
@@ -53,7 +58,9 @@ public sealed class ShipmentsController(ShipmentService shipments) : ControllerB
 
             images.Add(new DeliveryProofUpload(file.OpenReadStream, extension));
         }
-        return Ok(await shipments.DeliverAsync(id, GetUserId(), images, ct));
+        var (shipment, customerId) = await shipments.DeliverAsync(id, GetUserId(), images, ct);
+        await notifications.DeliveredAsync(shipment, customerId);
+        return Ok(shipment);
     }
 
     private int GetUserId()
