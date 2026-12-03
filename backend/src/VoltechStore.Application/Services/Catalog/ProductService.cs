@@ -5,8 +5,12 @@ using VoltechStore.Domain.Entities;
 
 namespace VoltechStore.Application.Services.Catalog;
 
-public sealed class ProductService(IAppDbContext db, IProductImageUploader uploader)
+public sealed class ProductService(
+    IAppDbContext db, IProductImageUploader uploader, IProductTextSearch textSearch)
 {
+    // Cột PostgreSQL sinh từ giá bán hiện tại để truy vấn được bằng index.
+    public const string CatalogPriceProperty = "CatalogPrice";
+
     public async Task<ProductPage> ListAsync(ProductQuery filter, bool includeInactive, CancellationToken ct)
     {
         if (filter.MinPrice is < 0 || filter.MaxPrice is < 0 || filter.MinPrice > filter.MaxPrice)
@@ -16,22 +20,19 @@ public sealed class ProductService(IAppDbContext db, IProductImageUploader uploa
         if (filter.CategoryId is int categoryId)
             query = query.Where(p => p.CategoryId == categoryId);
         if (filter.MinPrice is decimal min)
-            query = query.Where(p => (p.DiscountPrice ?? p.Price) >= min);
+            query = query.Where(p => EF.Property<decimal>(p, CatalogPriceProperty) >= min);
         if (filter.MaxPrice is decimal max)
-            query = query.Where(p => (p.DiscountPrice ?? p.Price) <= max);
+            query = query.Where(p => EF.Property<decimal>(p, CatalogPriceProperty) <= max);
         if (filter.InStock is bool inStock)
             query = query.Where(p => (p.StockQuantity > 0) == inStock);
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
-        {
-            var term = filter.SearchTerm.Trim().ToLowerInvariant();
-            query = query.Where(p => p.Name.ToLower().Contains(term) || p.Sku.ToLower().Contains(term));
-        }
+            query = textSearch.Apply(query, filter.SearchTerm.Trim());
 
         var sorted = filter.Sort switch
         {
             null or "" or "newest" => query.OrderByDescending(p => p.CreatedAt),
-            "priceAsc" => query.OrderBy(p => p.DiscountPrice ?? p.Price),
-            "priceDesc" => query.OrderByDescending(p => p.DiscountPrice ?? p.Price),
+            "priceAsc" => query.OrderBy(p => EF.Property<decimal>(p, CatalogPriceProperty)),
+            "priceDesc" => query.OrderByDescending(p => EF.Property<decimal>(p, CatalogPriceProperty)),
             _ => throw new ArgumentException("Sort phải là newest, priceAsc hoặc priceDesc.")
         };
         var total = await query.CountAsync(ct);

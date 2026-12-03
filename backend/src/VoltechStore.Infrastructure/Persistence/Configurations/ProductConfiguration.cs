@@ -1,6 +1,7 @@
 // Persistence/Configurations/ProductConfiguration.cs
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using VoltechStore.Application.Services.Catalog;
 using VoltechStore.Domain.Entities;
 
 namespace VoltechStore.Infrastructure.Persistence.Configurations;
@@ -31,6 +32,9 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         // Không lưu computed property xuống DB
         builder.Ignore(p => p.EffectivePrice);
+        builder.Property<decimal>(ProductService.CatalogPriceProperty)
+            .HasPrecision(18, 2)
+            .HasComputedColumnSql("COALESCE(discount_price, price)", stored: true);
 
         // Ánh xạ vào cột hệ thống xmin của PostgreSQL (Optimistic Concurrency)
         builder.Property(p => p.Version).IsRowVersion();
@@ -53,7 +57,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasFilter("is_deleted = false");
 
         // 2. Composite Partial Index cho bộ lọc đa tiêu chí (KPI < 200ms)
-        builder.HasIndex(p => new { p.CategoryId, p.Price })
+        builder.HasIndex(nameof(Product.CategoryId), ProductService.CatalogPriceProperty)
             .HasDatabaseName("ix_products_catalog_filter")
             .HasFilter("is_deleted = false AND is_active = true");
 
@@ -62,6 +66,12 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasMethod("gin")
             .HasOperators("gin_trgm_ops")
             .HasDatabaseName("ix_products_name_trgm")
+            .HasFilter("is_deleted = false");
+
+        builder.HasIndex(p => p.Sku, "ProductSkuTrigram")
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops")
+            .HasDatabaseName("ix_products_sku_trgm")
             .HasFilter("is_deleted = false");
     }
 }

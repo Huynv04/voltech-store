@@ -24,6 +24,7 @@ public static class DependencyInjection
             .UseSnakeCaseNamingConvention());
 
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+        services.AddScoped<IProductTextSearch, PostgresProductTextSearch>();
 
         // 2. JWT settings (validate ở AddJwtAuthentication trong Api)
         services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));

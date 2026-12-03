@@ -6,112 +6,95 @@ namespace VoltechStore.Infrastructure.Persistence.Seeders;
 
 public static class DbInitializer
 {
-    public static async Task SeedAsync(AppDbContext context)
+    private static readonly (string Slug, string Name, string Description)[] DemoCategories =
+    [
+        ("laptop", "Laptop", "Laptop văn phòng, gaming và lập trình"),
+        ("tai-nghe-am-thanh", "Tai nghe & Âm thanh", "Tai nghe chống ồn, loa Bluetooth"),
+        ("phu-kien-gaming-gear", "Phụ kiện & Gaming Gear", "Bàn phím cơ, chuột không dây, hub chuyển đổi")
+    ];
+
+    public static async Task SeedAsync(AppDbContext context, string? mode, CancellationToken ct = default)
     {
-        // Đảm bảo DB đã apply đủ migration mới nhất
-        await context.Database.MigrateAsync();
+        var seedMode = (mode ?? "Demo").Trim().ToLowerInvariant();
+        if (seedMode is not ("none" or "demo" or "benchmark"))
+            throw new InvalidOperationException("SeedData:Mode phải là None, Demo hoặc Benchmark.");
 
-        // 1. Seed 3 tài khoản mặc định (Admin, Shipper, Customer)
-        if (!await context.Users.AnyAsync())
+        await context.Database.MigrateAsync(ct);
+        if (seedMode == "none")
+            return;
+
+        await using (var transaction = await context.Database.BeginTransactionAsync(ct))
         {
-            var users = new List<User>
-            {
-                new()
-                {
-                    Email = "admin@volttech.vn",
-                    PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin@123", 12),
-                    FullName = "VoltTech Admin",
-                    PhoneNumber = "0901000001",
-                    Role = UserRole.Admin
-                },
-                new()
-                {
-                    Email = "shipper@volttech.vn",
-                    PasswordHash = BCrypt.Net.BCrypt.HashPassword("Shipper@123", 12),
-                    FullName = "Nguyễn Văn Giao",
-                    PhoneNumber = "0901000002",
-                    Role = UserRole.Shipper
-                },
-                new()
-                {
-                    Email = "customer@volttech.vn",
-                    PasswordHash = BCrypt.Net.BCrypt.HashPassword("Customer@123", 12),
-                    FullName = "Trần Minh Khách",
-                    PhoneNumber = "0901000003",
-                    Role = UserRole.Customer
-                }
-            };
+            // Các instance dùng cùng DB không chèn trùng tập dữ liệu khi khởi động đồng thời.
+            await context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(741802631)", ct);
+            await SeedUsersAsync(context, ct);
 
-            context.Users.AddRange(users);
-            await context.SaveChangesAsync();
+            var categories = seedMode == "benchmark"
+                ? DemoCategories.Concat(BenchmarkCatalogSeeder.Categories)
+                : DemoCategories;
+            var categoryIds = await SeedCategoriesAsync(context, categories, ct);
+
+            if (seedMode == "demo")
+                await DemoCatalogSeeder.SeedAsync(context, categoryIds, ct);
+            else
+                await BenchmarkCatalogSeeder.SeedAsync(context, categoryIds, ct);
+
+            await transaction.CommitAsync(ct);
         }
 
-        // 2. Seed Danh mục & Sản phẩm mẫu
-        if (!await context.Categories.AnyAsync())
+        if (seedMode == "benchmark")
+            await context.Database.ExecuteSqlRawAsync("ANALYZE products, product_images", ct);
+    }
+
+    private static async Task SeedUsersAsync(AppDbContext context, CancellationToken ct)
+    {
+        (string Email, string Password, string Name, string Phone, UserRole Role)[] accounts =
+        [
+            ("admin@volttech.vn", "Admin@123", "VoltTech Admin", "0901000001", UserRole.Admin),
+            ("shipper@volttech.vn", "Shipper@123", "Nguyễn Văn Giao", "0901000002", UserRole.Shipper),
+            ("customer@volttech.vn", "Customer@123", "Trần Minh Khách", "0901000003", UserRole.Customer)
+        ];
+        var emails = accounts.Select(a => a.Email).ToArray();
+        var existing = await context.Users.Where(u => emails.Contains(u.Email)).Select(u => u.Email).ToListAsync(ct);
+        foreach (var account in accounts.Where(a => !existing.Contains(a.Email)))
         {
-            var laptopCat = new Category
+            context.Users.Add(new User
             {
-                Name = "Laptop",
-                Slug = "laptop",
-                Description = "Laptop văn phòng, gaming và lập trình"
-            };
-            var audioCat = new Category
-            {
-                Name = "Tai nghe & Âm thanh",
-                Slug = "tai-nghe-am-thanh",
-                Description = "Tai nghe chống ồn, loa Bluetooth"
-            };
-            var gearCat = new Category
-            {
-                Name = "Phụ kiện & Gaming Gear",
-                Slug = "phu-kien-gaming-gear",
-                Description = "Bàn phím cơ, chuột không dây, hub chuyển đổi"
-            };
-
-            context.Categories.AddRange(laptopCat, audioCat, gearCat);
-            await context.SaveChangesAsync();
-
-            var products = new List<Product>
-            {
-                new()
-                {
-                    CategoryId = laptopCat.Id,
-                    Name = "MacBook Pro 14 M4 16GB/512GB",
-                    Slug = "macbook-pro-14-m4-16gb-512gb",
-                    Sku = "VT-MBP14-M4-512",
-                    Price = 39990000m,
-                    DiscountPrice = 37990000m,
-                    StockQuantity = 15,
-                    Description = "Chip Apple M4, màn hình Liquid Retina XDR 120Hz.",
-                    ImageUrl = "https://placehold.co/600x400?text=MacBook+Pro+14"
-                },
-                new()
-                {
-                    CategoryId = audioCat.Id,
-                    Name = "Sony WH-1000XM5 Wireless",
-                    Slug = "sony-wh-1000xm5-wireless",
-                    Sku = "VT-SONY-XM5-BLK",
-                    Price = 8490000m,
-                    DiscountPrice = 7490000m,
-                    StockQuantity = 30,
-                    Description = "Tai nghe chụp tai chống ồn chủ động hàng đầu.",
-                    ImageUrl = "https://placehold.co/600x400?text=Sony+WH-1000XM5"
-                },
-                new()
-                {
-                    CategoryId = gearCat.Id,
-                    Name = "Keychron Q1 Pro Mechanical Keyboard",
-                    Slug = "keychron-q1-pro-mechanical-keyboard",
-                    Sku = "VT-KEY-Q1PRO-BLK",
-                    Price = 4590000m,
-                    StockQuantity = 25,
-                    Description = "Bàn phím cơ khung nhôm CNC, kết nối Bluetooth 5.1 và Type-C.",
-                    ImageUrl = "https://placehold.co/600x400?text=Keychron+Q1+Pro"
-                }
-            };
-
-            context.Products.AddRange(products);
-            await context.SaveChangesAsync();
+                Email = account.Email,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(account.Password, 12),
+                FullName = account.Name,
+                PhoneNumber = account.Phone,
+                Role = account.Role
+            });
         }
+
+        await context.SaveChangesAsync(ct);
+    }
+
+    private static async Task<Dictionary<string, int>> SeedCategoriesAsync(
+        AppDbContext context, IEnumerable<(string Slug, string Name, string Description)> categories,
+        CancellationToken ct)
+    {
+        var definitions = categories.ToList();
+        var slugs = definitions.Select(c => c.Slug).ToArray();
+        var existing = await context.Categories.Where(c => slugs.Contains(c.Slug))
+            .ToDictionaryAsync(c => c.Slug, ct);
+        foreach (var definition in definitions)
+        {
+            if (existing.ContainsKey(definition.Slug))
+                continue;
+
+            var category = new Category
+            {
+                Slug = definition.Slug,
+                Name = definition.Name,
+                Description = definition.Description
+            };
+            context.Categories.Add(category);
+            existing.Add(category.Slug, category);
+        }
+
+        await context.SaveChangesAsync(ct);
+        return existing.ToDictionary(pair => pair.Key, pair => pair.Value.Id);
     }
 }

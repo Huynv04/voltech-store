@@ -422,6 +422,13 @@ namespace VoltechStore.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal>("CatalogPrice")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("catalog_price")
+                        .HasComputedColumnSql("COALESCE(discount_price, price)", true);
+
                     b.Property<int>("CategoryId")
                         .HasColumnType("integer")
                         .HasColumnName("category_id");
@@ -518,9 +525,16 @@ namespace VoltechStore.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_products_slug");
 
-                    b.HasIndex("CategoryId", "Price")
+                    b.HasIndex("CategoryId", "CatalogPrice")
                         .HasDatabaseName("ix_products_catalog_filter")
                         .HasFilter("is_deleted = false AND is_active = true");
+
+                    b.HasIndex(new[] { "Sku" }, "ProductSkuTrigram")
+                        .HasDatabaseName("ix_products_sku_trgm")
+                        .HasFilter("is_deleted = false");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Sku" }, "ProductSkuTrigram"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Sku" }, "ProductSkuTrigram"), new[] { "gin_trgm_ops" });
 
                     b.ToTable("products", null, t =>
                         {
