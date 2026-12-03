@@ -2,15 +2,20 @@
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.30.
 
-## Development server
+## Chạy Storefront và Auth ở local
 
-To start a local development server, run:
+Khởi động PostgreSQL và backend với profile `https` để API lắng nghe ở cổng `7276`. Trong terminal thứ hai, chạy ở thư mục frontend:
 
-```bash
-ng serve
+```powershell
+npm ci
+npm start
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Mở [VoltTech Store](http://localhost:4200). Angular dev server chuyển tiếp `/api/*` đến backend HTTPS. Khi triển khai bản build, cấu hình máy chủ phục vụ Angular và chuyển tiếp `/api/*` đến ASP.NET Core trên cùng origin.
+
+- `/auth/login` và `/auth/register` gọi Auth API. Đăng ký thành công tự đăng nhập.
+- `/account/profile` hiển thị thông tin tài khoản từ phiên đăng nhập. `/checkout`, `/admin` và `/shipper` đã có guard và màn hình chờ tích hợp nghiệp vụ.
+- Phiên lưu trong `sessionStorage` theo tab. Khi API trả `401`, interceptor thử refresh rồi gửi lại request một lần. Nếu refresh hết hạn, người dùng được đưa về trang đăng nhập.
 
 ## Code scaffolding
 

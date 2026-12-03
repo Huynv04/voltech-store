@@ -1,1 +1,27 @@
-<p>navbar works!</p>
+<header class="topbar">
+  <nav class="nav-inner" aria-label="Điều hướng chính">
+    <a class="brand" routerLink="/">
+      <span class="brand-mark" aria-hidden="true">V</span>
+      <span>VoltTech<span class="brand-store"> Store</span></span>
+    </a>
+
+    <div class="nav-actions">
+      @if (user(); as currentUser) {
+        <a class="nav-link account-link" [routerLink]="accountRoute(currentUser.role)"
+           routerLinkActive="is-active" ariaCurrentWhenActive="page">
+          {{ currentUser.fullName }}
+        </a>
+        <button class="button button-outline" type="button" (click)="logout()" [disabled]="signingOut()">
+          {{ signingOut() ? 'Đang thoát…' : 'Đăng xuất' }}
+        </button>
+      } @else {
+        <a class="nav-link" routerLink="/auth/login" routerLinkActive="is-active" ariaCurrentWhenActive="page">Đăng nhập</a>
+        <a class="button button-primary" routerLink="/auth/register"
+           routerLinkActive="is-active" ariaCurrentWhenActive="page">Đăng ký</a>
+      }
+    </div>
+  </nav>
+  @if (logoutError() && !user()) {
+    <p class="logout-note" role="status">Đã thoát khỏi trình duyệt. Máy chủ chưa xác nhận đăng xuất.</p>
+  }
+</header>

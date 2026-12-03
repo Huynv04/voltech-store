@@ -1,2 +1,50 @@
-/* You can add global styles to this file, and also import other style files */
-@use 'tailwindcss'
+@use 'tailwindcss';
+
+:root {
+  --ink: #241d19;
+  --ink-muted: #5c5049;
+  --surface: #fffdfb;
+  --canvas: #f8f5f1;
+  --border: #e8ded6;
+  --accent: #a03916;
+  --accent-hover: #7e2a0d;
+  --error: #a52820;
+  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+body { margin: 0; }
+h1 {
+  font-size: clamp(1.85rem, 4vw, 2.75rem);
+  line-height: 1.12;
+  font-weight: 760;
+}
+button:not(:disabled) { cursor: pointer; }
+a:focus-visible, button:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.button {
+  display: inline-flex;
+  min-height: 2.65rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: 0.55rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.button:disabled { opacity: 0.62; cursor: wait; }
+.button-primary {
+  background: var(--accent);
+  color: #fff;
+  &:hover:not(:disabled) { background: var(--accent-hover); }
+}
+.button-outline {
+  border-color: #bfb4aa;
+  color: var(--ink);
+  &:hover:not(:disabled) { background: #fff1e6; }
+}

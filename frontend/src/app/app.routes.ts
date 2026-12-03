@@ -1,3 +1,81 @@
 import { Routes } from '@angular/router';
+import { adminGuard } from './core/guards/admin-guard';
+import { authGuard, guestGuard, requireUser } from './core/guards/auth-guard';
+import { shipperGuard } from './core/guards/shipper-guard';
 
-export const routes: Routes = [];
+const workspace = () => import('./features/workspace/workspace-page').then((m) => m.WorkspacePage);
+
+export const routes: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    title: 'VoltTech Store',
+    loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
+  },
+  {
+    path: 'auth',
+    canActivateChild: [guestGuard],
+    loadChildren: () => import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
+  },
+  { path: 'login', redirectTo: 'auth/login', pathMatch: 'full' },
+  { path: 'register', redirectTo: 'auth/register', pathMatch: 'full' },
+  {
+    path: 'account',
+    canActivate: [authGuard],
+    canActivateChild: [authGuard],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'profile' },
+      {
+        path: 'profile',
+        title: 'Tài khoản | VoltTech Store',
+        data: { heading: 'Tài khoản của bạn' },
+        loadComponent: workspace,
+      },
+    ],
+  },
+  {
+    path: 'checkout',
+    canActivate: [(_route, state) => requireUser(state.url, 'Customer')],
+    title: 'Đặt hàng | VoltTech Store',
+    data: { heading: 'Đặt hàng', message: 'Tính năng đặt hàng sẽ có trong module Checkout.' },
+    loadComponent: workspace,
+  },
+  {
+    path: 'admin',
+    canActivate: [adminGuard],
+    canActivateChild: [adminGuard],
+    children: [
+      {
+        path: '',
+        title: 'Quản trị | VoltTech Store',
+        data: { heading: 'Khu vực quản trị' },
+        loadComponent: workspace,
+      },
+    ],
+  },
+  {
+    path: 'shipper',
+    canActivate: [shipperGuard],
+    canActivateChild: [shipperGuard],
+    children: [
+      {
+        path: '',
+        title: 'Giao hàng | VoltTech Store',
+        data: { heading: 'Khu vực giao hàng' },
+        loadComponent: workspace,
+      },
+    ],
+  },
+  {
+    path: 'forbidden',
+    title: 'Không có quyền truy cập | VoltTech Store',
+    data: { heading: 'Không có quyền truy cập', message: 'Vai trò hiện tại không có quyền mở trang này.' },
+    loadComponent: workspace,
+  },
+  {
+    path: '**',
+    title: 'Không tìm thấy trang | VoltTech Store',
+    data: { heading: 'Không tìm thấy trang', message: 'Kiểm tra lại đường dẫn hoặc quay về trang chủ.' },
+    loadComponent: workspace,
+  },
+];

@@ -1,0 +1,123 @@
+:host {
+  display: block;
+}
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(14rem, 0.82fr) minmax(0, 1fr);
+  width: min(100% - 2rem, 58rem);
+  margin: clamp(1.5rem, 5vw, 4.5rem) auto;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1.4rem;
+}
+
+.auth-aside {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 26rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  background:
+    radial-gradient(ellipse at 115% 26%, #d96c41 0, #853b2c 22%, transparent 56%),
+    repeating-radial-gradient(ellipse at 110% 30%, #ffffff12 0 1px, transparent 1px 30px),
+    #231b1a;
+  color: #fff6ed;
+
+  p {
+    max-width: 20ch;
+    margin-top: 2rem;
+    font-size: clamp(1.45rem, 2.8vw, 2.3rem);
+    font-weight: 650;
+    line-height: 1.25;
+  }
+}
+
+.aside-brand {
+  color: #ffbc9e;
+  font-weight: 700;
+}
+
+.auth-panel {
+  display: grid;
+  align-items: center;
+  padding: clamp(1.35rem, 4.5vw, 3.5rem);
+}
+
+.auth-content {
+  width: min(100%, 26rem);
+  margin-inline: auto;
+
+  header {
+    margin-bottom: 1.6rem;
+  }
+
+  header p {
+    margin-top: 0.5rem;
+    color: var(--ink-muted);
+  }
+
+  a {
+    color: var(--accent);
+    font-weight: 700;
+  }
+}
+
+form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.32rem;
+  font-size: 0.92rem;
+
+  label { font-weight: 650; }
+
+  input {
+    width: 100%;
+    min-height: 2.85rem;
+    padding: 0.55rem 0.75rem;
+    background: var(--surface);
+    border: 1px solid #bfb4aa;
+    border-radius: 0.6rem;
+    font: inherit;
+    font-size: 1rem;
+  }
+
+  input[aria-invalid='true'] { border-color: var(--error); }
+}
+
+.password-field {
+  position: relative;
+
+  input { padding-inline-end: 4rem; }
+
+  button {
+    position: absolute;
+    inset: 0.3rem 0.4rem 0.3rem auto;
+    padding-inline: 0.65rem;
+    border-radius: 0.35rem;
+    color: var(--accent);
+    font-weight: 700;
+  }
+}
+
+.field-error, .form-error { color: var(--error); }
+.field-hint { color: var(--ink-muted); }
+.form-error {
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.5rem;
+  background: #fff0eb;
+}
+.submit { margin-top: 0.3rem; }
+
+@media (width <= 640px) {
+  .auth-layout { grid-template-columns: minmax(0, 1fr); }
+  .auth-aside {
+    min-height: auto;
+    p { max-width: 32ch; margin-top: 0.45rem; font-size: 1.1rem; }
+  }
+}

@@ -1,0 +1,90 @@
+<div class="auth-layout">
+  <aside class="auth-aside">
+    <span class="aside-brand">VoltTech Store</span>
+    <p>{{ isRegister ? 'Mở tài khoản để lưu giỏ hàng và theo dõi đơn mua.' : 'Đăng nhập để tiếp tục với giỏ hàng và tài khoản của bạn.' }}</p>
+  </aside>
+
+  <section class="auth-panel" aria-labelledby="auth-heading">
+    <div class="auth-content">
+      <header>
+        <h1 id="auth-heading">{{ isRegister ? 'Tạo tài khoản' : 'Đăng nhập' }}</h1>
+        <p>
+          {{ isRegister ? 'Đã có tài khoản?' : 'Bạn mới đến VoltTech?' }}
+          <a [routerLink]="isRegister ? '/auth/login' : '/auth/register'"
+             [queryParams]="returnUrl ? { returnUrl } : {}">
+            {{ isRegister ? 'Đăng nhập' : 'Tạo tài khoản' }}
+          </a>
+        </p>
+      </header>
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate [attr.aria-busy]="submitting()">
+        @if (isRegister) {
+          <div class="field">
+            <label for="full-name">Họ và tên</label>
+            <input id="full-name" formControlName="fullName" autocomplete="name" maxlength="100"
+                   [attr.aria-invalid]="!!fieldError('fullName')"
+                   [attr.aria-describedby]="fieldError('fullName') ? 'name-error' : null" required />
+            @if (fieldError('fullName'); as error) { <p id="name-error" class="field-error">{{ error }}</p> }
+          </div>
+        }
+
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" formControlName="email" maxlength="255"
+                 [attr.autocomplete]="isRegister ? 'email' : 'username'"
+                 [attr.aria-invalid]="!!fieldError('email')"
+                 [attr.aria-describedby]="fieldError('email') ? 'email-error' : null" required />
+          @if (fieldError('email'); as error) { <p id="email-error" class="field-error">{{ error }}</p> }
+        </div>
+
+        @if (isRegister) {
+          <div class="field">
+            <label for="phone">Số điện thoại</label>
+            <input id="phone" type="tel" inputmode="tel" formControlName="phoneNumber" autocomplete="tel-national"
+                   [attr.aria-invalid]="!!fieldError('phoneNumber')"
+                   [attr.aria-describedby]="fieldError('phoneNumber') ? 'phone-error' : null" required />
+            @if (fieldError('phoneNumber'); as error) { <p id="phone-error" class="field-error">{{ error }}</p> }
+          </div>
+        }
+
+        <div class="field">
+          <label for="password">Mật khẩu</label>
+          <div class="password-field">
+            <input id="password" [type]="revealPassword() ? 'text' : 'password'" formControlName="password"
+                   [attr.autocomplete]="isRegister ? 'new-password' : 'current-password'"
+                   [attr.aria-invalid]="!!fieldError('password')"
+                   [attr.aria-describedby]="fieldError('password') ? 'password-error' : isRegister ? 'password-hint' : null" required />
+            <button type="button" (click)="revealPassword.set(!revealPassword())"
+                    [attr.aria-pressed]="revealPassword()" aria-controls="password"
+                    [attr.aria-label]="revealPassword() ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'">
+              {{ revealPassword() ? 'Ẩn' : 'Hiện' }}
+            </button>
+          </div>
+          @if (fieldError('password'); as error) {
+            <p id="password-error" class="field-error">{{ error }}</p>
+          } @else if (isRegister) {
+            <p id="password-hint" class="field-hint">Ít nhất 6 ký tự.</p>
+          }
+        </div>
+
+        @if (isRegister) {
+          <div class="field">
+            <label for="confirm-password">Xác nhận mật khẩu</label>
+            <input id="confirm-password" [type]="revealPassword() ? 'text' : 'password'"
+                   formControlName="confirmPassword" autocomplete="new-password"
+                   [attr.aria-invalid]="!!fieldError('confirmPassword')"
+                   [attr.aria-describedby]="fieldError('confirmPassword') ? 'confirm-error' : null" required />
+            @if (fieldError('confirmPassword'); as error) { <p id="confirm-error" class="field-error">{{ error }}</p> }
+          </div>
+        }
+
+        @if (errorMessage()) {
+          <p class="form-error" role="alert">{{ errorMessage() }}</p>
+        }
+        <button class="button button-primary submit" type="submit" [disabled]="submitting()">
+          {{ submitting() ? 'Đang xử lý…' : isRegister ? 'Tạo tài khoản' : 'Đăng nhập' }}
+        </button>
+      </form>
+    </div>
+  </section>
+</div>
