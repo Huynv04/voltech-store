@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using VoltechStore.Api.Extensions;
 using VoltechStore.Api.Middlewares;
+using VoltechStore.Api.Workers;
 using VoltechStore.Application;
 using VoltechStore.Infrastructure;
 using VoltechStore.Infrastructure.Persistence;
@@ -12,6 +13,8 @@ var builder = WebApplication.CreateBuilder(args);
 // Services
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApplication();
+builder.Services.AddHostedService<OrderExpirationService>();
+builder.Services.AddHostedService<AutoCompleteService>();
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();

@@ -87,11 +87,7 @@ public sealed class OrderService(IAppDbContext db)
             if (!canCancel)
                 throw new ConflictException("Đơn hàng hiện không đủ điều kiện hủy.");
 
-            order.Cancel();
-            foreach (var item in order.Details.OrderBy(d => d.ProductId))
-                await db.RestoreOrderStockAsync(item.ProductId, item.Quantity, ct);
-
-            await db.SaveChangesAsync(ct);
+            await CancelAndRestoreStockAsync(order, ct);
         }
         await transaction.CommitAsync(ct);
         return ToDto(order);
@@ -121,6 +117,66 @@ public sealed class OrderService(IAppDbContext db)
         return await db.Orders.Include(o => o.Details)
             .SingleOrDefaultAsync(o => o.Id == id && (isAdmin || o.UserId == actorId), ct)
             ?? throw new KeyNotFoundException("Không tìm thấy đơn hàng.");
+    }
+
+    public Task<List<int>> FindExpiredAsync(DateTime cutoff, int afterId, int limit, CancellationToken ct)
+        => ReadBatchAsync(ExpiredOrders(cutoff), afterId, limit, ct);
+
+    public Task<List<int>> FindDeliveredBeforeAsync(DateTime cutoff, int afterId, int limit, CancellationToken ct)
+        => ReadBatchAsync(DeliveredOrders(cutoff), afterId, limit, ct);
+
+    public async Task<bool> TryExpireAsync(int id, DateTime cutoff, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (!await db.LockOrderAsync(id, ct))
+            return false;
+
+        // Kiểm tra lại sau khi khóa, vì API hủy hoặc thanh toán có thể vừa cập nhật đơn.
+        var order = await ExpiredOrders(cutoff).Include(o => o.Details)
+            .SingleOrDefaultAsync(o => o.Id == id, ct);
+        if (order is null)
+            return false;
+
+        await CancelAndRestoreStockAsync(order, ct);
+        await transaction.CommitAsync(ct);
+        return true;
+    }
+
+    public async Task<bool> TryAutoCompleteAsync(int id, DateTime cutoff, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (!await db.LockOrderAsync(id, ct))
+            return false;
+
+        var order = await DeliveredOrders(cutoff).SingleOrDefaultAsync(o => o.Id == id, ct);
+        if (order is null)
+            return false;
+
+        order.ConfirmCompleted();
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return true;
+    }
+
+    private IQueryable<Order> ExpiredOrders(DateTime cutoff)
+        => db.Orders.Where(o => o.OrderStatus == OrderStatus.Pending &&
+                               o.PaymentMethod == PaymentMethod.VNPay &&
+                               o.PaymentStatus != PaymentStatus.Paid &&
+                               o.ExpiresAt <= cutoff);
+
+    private IQueryable<Order> DeliveredOrders(DateTime cutoff)
+        => db.Orders.Where(o => o.OrderStatus == OrderStatus.Delivered && o.DeliveredAt <= cutoff);
+
+    private static Task<List<int>> ReadBatchAsync(IQueryable<Order> query, int afterId, int limit, CancellationToken ct)
+        => query.Where(o => o.Id > afterId).OrderBy(o => o.Id).Take(limit).Select(o => o.Id).ToListAsync(ct);
+
+    private async Task CancelAndRestoreStockAsync(Order order, CancellationToken ct)
+    {
+        order.Cancel();
+        foreach (var item in order.Details.OrderBy(d => d.ProductId))
+            await db.RestoreOrderStockAsync(item.ProductId, item.Quantity, ct);
+
+        await db.SaveChangesAsync(ct);
     }
 
     private static OrderDto ToDto(Order order) => new(
