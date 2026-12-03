@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using VoltechStore.Application.Interfaces;
 using VoltechStore.Application.Services;
 using VoltechStore.Application.Services.Auth;
+using VoltechStore.Application.Services.Catalog;
 namespace VoltechStore.Application;
 
 public static class DependencyInjection
@@ -19,6 +20,8 @@ public static class DependencyInjection
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<UserProfileService>();
+        services.AddScoped<CategoryService>();
+        services.AddScoped<ProductService>();
         return services;
     }
 }

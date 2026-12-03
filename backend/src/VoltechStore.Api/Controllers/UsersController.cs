@@ -2,6 +2,7 @@ using System.Security.Claims;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using VoltechStore.Api.Extensions;
 using VoltechStore.Application.DTOs.Auth;
 using VoltechStore.Application.DTOs.Users;
 using VoltechStore.Application.Services;
@@ -46,14 +47,10 @@ public sealed class UsersController(
             return Problem(statusCode: 413, detail: "Ảnh avatar không được vượt quá 2 MB.");
 
         await using var image = file.OpenReadStream();
-        var header = new byte[12];
-        var count = await image.ReadAtLeastAsync(
-            header, header.Length, false, ct);
-        var extension = GetImageExtension(header.AsSpan(0, count));
+        var extension = await UploadImageFormat.DetectAsync(image, ct);
         if (extension is null)
             return Problem(statusCode: 415, detail: "Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP.");
 
-        image.Position = 0;
         return Ok(await profiles.UpdateAvatarAsync(userId, image, extension, ct));
     }
 
@@ -65,17 +62,4 @@ public sealed class UsersController(
         throw new UnauthorizedAccessException("Token không có ID tài khoản hợp lệ.");
     }
 
-    private static string? GetImageExtension(ReadOnlySpan<byte> header)
-    {
-        ReadOnlySpan<byte> jpeg = [0xff, 0xd8, 0xff];
-        ReadOnlySpan<byte> png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-        if (header.StartsWith(jpeg))
-            return "jpg";
-        if (header.StartsWith(png))
-            return "png";
-        if (header.Length >= 12 && header.StartsWith("RIFF"u8) && header[8..12].SequenceEqual("WEBP"u8))
-            return "webp";
-
-        return null;
-    }
 }

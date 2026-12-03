@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using VoltechStore.Domain.Exceptions;
 
 namespace VoltechStore.Api.Middlewares;
@@ -11,12 +13,30 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
         Exception exception,
         CancellationToken cancellationToken)
     {
+        exception = exception switch
+        {
+            DbUpdateConcurrencyException { Entries: [var entry] }
+                when entry.Entity is VoltechStore.Domain.Entities.Product or VoltechStore.Domain.Entities.Category
+                => new ConflictException("Dữ liệu vừa được thay đổi. Vui lòng tải lại rồi thử lại."),
+            DbUpdateException { InnerException: PostgresException pg }
+                when pg.SqlState == PostgresErrorCodes.UniqueViolation && pg.ConstraintName == "ix_products_sku_active"
+                => new ConflictException("SKU đã được sử dụng bởi sản phẩm chưa xóa."),
+            DbUpdateException { InnerException: PostgresException pg }
+                when pg.SqlState == PostgresErrorCodes.UniqueViolation && pg.ConstraintName == "ix_categories_slug"
+                => new ConflictException("Tên danh mục tạo ra slug đã tồn tại."),
+            DbUpdateException { InnerException: PostgresException pg }
+                when pg.SqlState == PostgresErrorCodes.ForeignKeyViolation &&
+                     pg.ConstraintName == "fk_products_categories_category_id"
+                => new ArgumentException("Danh mục không tồn tại hoặc vẫn còn sản phẩm."),
+            _ => exception
+        };
+
         var (statusCode, title) = exception switch
         {
             OutOfStockException => (StatusCodes.Status409Conflict, "Hết hàng"),       // phải đứng trước ConflictException nếu nó kế thừa
             ConflictException => (StatusCodes.Status409Conflict, "Xung đột dữ liệu"),
             ForbiddenException => (StatusCodes.Status403Forbidden, "Không có quyền"),
-            AvatarUploadException => (StatusCodes.Status502BadGateway, "Lỗi dịch vụ lưu ảnh"),
+            ImageUploadException => (StatusCodes.Status502BadGateway, "Lỗi dịch vụ lưu ảnh"),
             DomainException => (StatusCodes.Status422UnprocessableEntity, "Lỗi nghiệp vụ"),
             KeyNotFoundException => (StatusCodes.Status404NotFound, "Không tìm thấy tài nguyên"),
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Chưa xác thực"),

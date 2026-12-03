@@ -31,7 +31,9 @@ public static class DependencyInjection
         // 3. Auth services
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
-        services.AddScoped<IAvatarUploader, CloudinaryAvatarUploader>();
+        services.AddScoped<CloudinaryImageUploader>();
+        services.AddScoped<IAvatarUploader>(sp => sp.GetRequiredService<CloudinaryImageUploader>());
+        services.AddScoped<IProductImageUploader>(sp => sp.GetRequiredService<CloudinaryImageUploader>());
 
         return services;
     }

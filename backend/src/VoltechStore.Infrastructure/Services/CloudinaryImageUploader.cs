@@ -7,11 +7,20 @@ using VoltechStore.Domain.Exceptions;
 
 namespace VoltechStore.Infrastructure.Services;
 
-public sealed class CloudinaryAvatarUploader(
+public sealed class CloudinaryImageUploader(
     IConfiguration configuration,
-    ILogger<CloudinaryAvatarUploader> logger) : IAvatarUploader
+    ILogger<CloudinaryImageUploader> logger) : IAvatarUploader, IProductImageUploader
 {
-    public async Task<string> UploadAsync(int userId, Stream image, string extension, CancellationToken ct)
+    Task<string> IAvatarUploader.UploadAsync(int userId, Stream image, string extension, CancellationToken ct)
+        => UploadAsync("users/avatars", userId, image, extension,
+            new Transformation().Width(512).Height(512).Crop("fill").Gravity("auto"), ct);
+
+    Task<string> IProductImageUploader.UploadAsync(int productId, Stream image, string extension, CancellationToken ct)
+        => UploadAsync($"products/{productId}", productId, image, extension,
+            new Transformation().Width(1600).Height(1600).Crop("limit"), ct);
+
+    private async Task<string> UploadAsync(
+        string folder, int ownerId, Stream image, string extension, Transformation transformation, CancellationToken ct)
     {
         var cloudName = configuration["Cloudinary:CloudName"];
         var apiKey = configuration["Cloudinary:ApiKey"];
@@ -20,17 +29,17 @@ public sealed class CloudinaryAvatarUploader(
             string.IsNullOrWhiteSpace(apiKey) ||
             string.IsNullOrWhiteSpace(apiSecret))
         {
-            throw new AvatarUploadException("Dịch vụ lưu ảnh chưa được cấu hình.");
+            throw new ImageUploadException("Dịch vụ lưu ảnh chưa được cấu hình.");
         }
 
         var cloudinary = new Cloudinary(new Account(cloudName, apiKey, apiSecret));
         var upload = new ImageUploadParams
         {
-            File = new FileDescription($"avatar.{extension}", image),
-            Folder = "users/avatars",
-            PublicId = $"{userId}-{Guid.NewGuid():N}",
+            File = new FileDescription($"image.{extension}", image),
+            Folder = folder,
+            PublicId = $"{ownerId}-{Guid.NewGuid():N}",
             Format = "webp",
-            Transformation = new Transformation().Width(512).Height(512).Crop("fill").Gravity("auto")
+            Transformation = transformation
         };
 
         ImageUploadResult result;
@@ -40,11 +49,11 @@ public sealed class CloudinaryAvatarUploader(
         }
         catch (HttpRequestException)
         {
-            throw new AvatarUploadException("Không thể kết nối đến dịch vụ lưu ảnh.");
+            throw new ImageUploadException("Không thể kết nối đến dịch vụ lưu ảnh.");
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new AvatarUploadException("Dịch vụ lưu ảnh phản hồi quá chậm.");
+            throw new ImageUploadException("Dịch vụ lưu ảnh phản hồi quá chậm.");
         }
 
         if (result.Error is not null || result.SecureUrl is not { Scheme: "https" } url)
@@ -53,9 +62,9 @@ public sealed class CloudinaryAvatarUploader(
                 ? "MissingHttpsUrl"
                 : ClassifyError(result.Error.Message);
             logger.LogWarning(
-                "Cloudinary avatar upload failed. Upstream HTTP status: {CloudinaryStatus}. Reason: {CloudinaryReason}.",
+                "Cloudinary image upload failed. Upstream HTTP status: {CloudinaryStatus}. Reason: {CloudinaryReason}.",
                 (int)result.StatusCode, reason);
-            throw new AvatarUploadException("Dịch vụ lưu ảnh không thể xử lý ảnh avatar.");
+            throw new ImageUploadException("Dịch vụ lưu ảnh không thể xử lý ảnh.");
         }
 
         return url.AbsoluteUri;
