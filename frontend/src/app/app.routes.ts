@@ -46,8 +46,7 @@ export const routes: Routes = [
       {
         path: 'profile',
         title: 'Tài khoản | VoltTech Store',
-        data: { heading: 'Tài khoản của bạn' },
-        loadComponent: workspace,
+        loadComponent: () => import('./features/account/account-profile').then(m => m.AccountProfileComponent),
       },
       {
         path: 'orders',

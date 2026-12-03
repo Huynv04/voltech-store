@@ -46,6 +46,10 @@ describe('Auth routes', () => {
     await harness.navigateByUrl('/shipper');
     expect(router.url).toBe('/forbidden');
     await harness.navigateByUrl('/account/profile');
+    TestBed.inject(HttpTestingController).expectOne('/api/users/me').flush({
+      id: 1, email: 'user@example.test', fullName: 'VoltTech Test', phoneNumber: '0912345678',
+      avatarUrl: null, role: 'Customer',
+    });
     expect(router.url).toBe('/account/profile');
   });
 

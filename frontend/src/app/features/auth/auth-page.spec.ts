@@ -59,6 +59,10 @@ describe('Auth forms', () => {
     request.flush(session);
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/account/profile');
+    backend.expectOne('/api/users/me').flush({
+      id: 1, email: 'customer@example.test', fullName: 'Khách hàng', phoneNumber: '0912345678',
+      avatarUrl: null, role: 'Customer',
+    });
   });
 
   it('shows an invalid-login error and returns to the protected route on success', async () => {

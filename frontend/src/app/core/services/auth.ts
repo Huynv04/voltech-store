@@ -3,7 +3,7 @@ import { HttpClient, HttpContext, HttpContextToken, HttpErrorResponse } from '@a
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { catchError, finalize, map, Observable, of, shareReplay, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AuthSession, LoginRequest, RegisterRequest } from './auth.models';
+import { AuthSession, AuthUser, LoginRequest, RegisterRequest } from './auth.models';
 
 const SESSION_KEY = 'volttech.auth.session';
 export const SKIP_AUTH = new HttpContextToken(() => false);
@@ -25,6 +25,13 @@ export class Auth {
 
   get sessionVersion(): number {
     return this.version;
+  }
+
+  updateProfile(user: AuthUser, version: number): void {
+    const session = this.session();
+    if (version !== this.version || session?.user.id !== user.id) return;
+    const { fullName, phoneNumber, avatarUrl } = user;
+    this.saveSession({ ...session, user: { ...session.user, fullName, phoneNumber, avatarUrl } });
   }
 
   login(request: LoginRequest): Observable<AuthSession> {
