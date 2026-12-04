@@ -110,26 +110,28 @@
           <div class="dropzone" [class.dragging]="dragging()" (dragover)="allowDrop($event)"
                (dragleave)="dragging.set(false)" (drop)="drop($event)">
             <label for="proof-files"><strong>Ảnh xác nhận giao hàng</strong></label>
-            <p class="muted" id="proof-help">Kéo thả hoặc chọn 1–5 ảnh JPEG, PNG hoặc WebP. Tối đa 10 MB mỗi ảnh.</p>
+            <p class="muted" id="proof-help">Chọn hoặc kéo thả 1–5 ảnh JPEG, PNG hoặc WebP, tối đa 40 MB mỗi ảnh gốc. Ảnh sẽ được tự nén còn tối đa 1 MB trước khi gửi.</p>
             <input #fileInput id="proof-files" type="file" accept="image/jpeg,image/png,image/webp"
                    aria-describedby="proof-help" multiple [disabled]="busy()" (change)="pick(fileInput)" />
           </div>
           @if (fileError()) { <p class="error" role="alert">{{ fileError() }}</p> }
           @if (files().length > 0) {
             <ul class="file-list" aria-label="Ảnh đã chọn">
-              @for (file of files(); track file; let i = $index) {
-                <li><span>{{ file.name }}</span>
-                  <button class="text-action" type="button" [disabled]="busy()" [attr.aria-label]="'Gỡ ' + file.name"
+              @for (proof of files(); track proof.previewUrl; let i = $index) {
+                <li><img class="local-proof" [src]="proof.previewUrl" [alt]="'Xem trước ' + proof.file.name" />
+                  <span>{{ proof.file.name }}</span>
+                  <button class="text-action" type="button" [disabled]="busy()" [attr.aria-label]="'Gỡ ' + proof.file.name"
                           (click)="removeFile(i)">Gỡ</button></li>
               }
             </ul>
           }
           <button class="button button-primary" type="button" [disabled]="busy() || files().length === 0" (click)="deliver(order)">
-            {{ busy() ? 'Đang gửi ảnh…' : 'Xác nhận đã giao' }}
+            {{ preparing() ? 'Đang tối ưu ảnh…' : busy() ? 'Đang gửi ảnh…' : 'Xác nhận đã giao' }}
           </button>
         }
         @if (view.value.proofCount > 0) {
           <p class="muted">Đã lưu {{ view.value.proofCount }} ảnh xác nhận.</p>
+          <app-delivery-proof-gallery [orderId]="order.id" />
         }
       }
     </section>

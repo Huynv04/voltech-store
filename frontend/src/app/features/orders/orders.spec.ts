@@ -66,4 +66,22 @@ describe('Storefront orders', () => {
     expect(harness.routeNativeElement?.textContent).toContain('Chưa thanh toán');
     expect(harness.routeNativeElement?.textContent).not.toContain('Đã thanh toán');
   });
+
+  it('shows delivery photos for a completed order on request', async () => {
+    const harness = await RouterTestingHarness.create('/account/orders');
+    http.expectOne('/api/orders?page=1').flush({
+      items: [{ ...order, orderStatus: 'Completed', paymentStatus: 'Paid' }], page: 1, hasMore: false,
+    });
+    harness.detectChanges();
+    http.expectNone('/api/orders/7/proofs');
+    const root = harness.routeNativeElement!;
+    const open = [...root.querySelectorAll('button')].find(button => button.textContent?.includes('Xem ảnh giao hàng'))!;
+    open.click();
+    harness.detectChanges();
+    const url = 'https://api.cloudinary.com/proof.webp';
+    http.expectOne('/api/orders/7/proofs').flush([{ id: 3, url }, { id: 4, url: null }]);
+    harness.detectChanges();
+    expect(root.querySelector('app-delivery-proof-gallery img')?.getAttribute('src')).toBe(url);
+    expect(root.textContent).toContain('Chưa mở được ảnh 2');
+  });
 });

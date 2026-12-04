@@ -1,0 +1,77 @@
+name: VoltechStore CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test backend/tests/VoltechStore.UnitTests -c Release
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm install --global npm@11.6.0
+      - run: npm ci
+      - run: npx ng test --watch=false
+      - run: npm run test:cart
+
+  docker-e2e:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ci-isolated-postgres
+      JWT_SECRET_KEY: ci-isolated-jwt-secret-key-not-for-deployment
+      APP_ENVIRONMENT: Demo
+      SEED_MODE: Demo
+      E2E_CONNECTION: Host=127.0.0.1;Port=5433;Database=voltech_store_e2e;Username=postgres;Password=ci-isolated-postgres
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and start Compose
+        run: docker compose up --build --wait --wait-timeout 180
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Check Nginx, SPA, API and SignalR WebSocket
+        run: node scripts/ops/container-smoke.mjs
+      - name: Run order scenarios on isolated PostgreSQL
+        run: |
+          docker compose exec -T postgres-db createdb -U postgres voltech_store_e2e
+          dotnet test backend/tests/VoltechStore.E2ETests -c Release --logger 'trx;LogFileName=orders.trx' --results-directory TestResults
+      - name: Check PostgreSQL backup and restore
+        run: |
+          backup=$(BACKUP_DIR="$RUNNER_TEMP/voltech-backups" sh scripts/ops/backup-postgres.sh)
+          docker compose exec -T postgres-db createdb -U postgres voltech_restore_check
+          docker compose exec -T postgres-db pg_restore -U postgres -d voltech_restore_check --no-owner --no-privileges --exit-on-error --single-transaction < "$backup"
+          docker compose exec -T postgres-db psql -U postgres -d voltech_restore_check -At -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM products;' | grep -qx 20
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: order-e2e
+          path: TestResults/*.trx
+          if-no-files-found: ignore
+      - run: docker compose logs --no-color
+        if: failure()
+      - run: docker compose down --volumes
+        if: always()

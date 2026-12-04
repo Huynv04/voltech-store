@@ -1,0 +1,2 @@
+0 2 * * * /bin/sh /srv/volttech-store/scripts/ops/backup-postgres.sh
+17 3 * * * /bin/sh /srv/volttech-store/scripts/ops/renew-tls.sh

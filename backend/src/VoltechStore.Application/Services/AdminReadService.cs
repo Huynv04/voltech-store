@@ -6,7 +6,7 @@ using VoltechStore.Domain.Enums;
 
 namespace VoltechStore.Application.Services;
 
-public sealed class AdminReadService(IAppDbContext db, IDeliveryProofAccess proofAccess)
+public sealed class AdminReadService(IAppDbContext db)
 {
     public async Task<AdminDashboard> DashboardAsync(CancellationToken ct)
     {
@@ -58,14 +58,6 @@ public sealed class AdminReadService(IAppDbContext db, IDeliveryProofAccess proo
     public Task<List<ShipperOption>> FindShippersAsync(CancellationToken ct)
         => db.Users.AsNoTracking().Where(u => u.Role == UserRole.Shipper && u.IsActive)
             .OrderBy(u => u.FullName).ThenBy(u => u.Id).Select(u => new ShipperOption(u.Id, u.FullName)).ToListAsync(ct);
-
-    public async Task<string> OpenProofAsync(int orderId, int proofId, CancellationToken ct)
-    {
-        var url = await db.DeliveryProofs.AsNoTracking()
-            .Where(p => p.OrderId == orderId && p.Id == proofId).Select(p => p.ImageUrl).SingleOrDefaultAsync(ct)
-            ?? throw new KeyNotFoundException("Không tìm thấy ảnh giao hàng của đơn này.");
-        return proofAccess.CreatePreviewUrl(orderId, url);
-    }
 
     private static IOrderedQueryable<Order> Latest(IQueryable<Order> query)
         => query.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id);

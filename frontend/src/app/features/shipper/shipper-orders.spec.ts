@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject } from 'rxjs';
+import { vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { Order } from '../../core/services/orders';
 import { ShipperLive } from './shipper-live';
@@ -35,7 +36,7 @@ describe('ShipperOrders', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => { http.verify(); sessionStorage.removeItem(key); });
+  afterEach(() => { http.verify(); sessionStorage.removeItem(key); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
   function list() {
     http.expectOne('/api/shipper/orders?page=1').flush({
@@ -58,6 +59,21 @@ describe('ShipperOrders', () => {
   }
 
   it('starts shipping, validates dropped images and keeps them on a failed upload', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:proof-preview');
+    const releasePreview = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const decode = vi.fn<() => Promise<void>>().mockResolvedValue();
+    vi.stubGlobal('Image', class {
+      readonly naturalWidth = 4800;
+      readonly naturalHeight = 3200;
+      readonly decode = decode;
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+    const sizes: [number, number][] = [];
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (this: HTMLCanvasElement, callback, type) {
+      sizes.push([this.width, this.height]);
+      const bytes = this.width > 1800 ? 2 * 1024 * 1024 : 500 * 1024;
+      callback(new Blob([new Uint8Array(bytes)], { type }));
+    });
     const harness = await RouterTestingHarness.create('/shipper/orders?id=7');
     list(); detail('Confirmed'); harness.detectChanges();
     const root = harness.routeNativeElement!;
@@ -69,21 +85,39 @@ describe('ShipperOrders', () => {
     drop(root, [new File(['x'], 'wrong.txt', { type: 'text/plain' })]);
     harness.detectChanges();
     expect(root.querySelector('[role=alert]')?.textContent).toContain('JPEG');
-    drop(root, [new File(['bytes'], 'proof.jpg', { type: 'image/jpeg' })]);
+    drop(root, [new File([new Uint8Array(12 * 1024 * 1024)], 'proof.jpg', { type: 'image/jpeg' })]);
     harness.detectChanges();
     expect(button(root, 'Xác nhận đã giao').disabled).toBe(false);
+    expect(root.querySelector('.local-proof')?.getAttribute('src')).toBe('blob:proof-preview');
+
+    decode.mockRejectedValueOnce(new Error('Invalid image'));
+    button(root, 'Xác nhận đã giao').click();
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(root.textContent).toContain('Không thể tối ưu ảnh proof.jpg');
+    });
+    http.expectNone('/api/orders/7/delivered');
 
     button(root, 'Xác nhận đã giao').click();
-    const upload = http.expectOne({ method: 'PATCH', url: '/api/orders/7/delivered' });
-    expect((upload.request.body as FormData).getAll('files')).toHaveLength(1);
+    const upload = await vi.waitFor(() => http.expectOne({ method: 'PATCH', url: '/api/orders/7/delivered' }));
+    const files = (upload.request.body as FormData).getAll('files') as File[];
+    expect(files).toHaveLength(1);
+    expect(files[0]).toMatchObject({ name: 'proof.webp', type: 'image/webp', size: 500 * 1024 });
+    expect(sizes).toEqual([[2400, 1600], [1800, 1200]]);
     upload.flush(null, { status: 502, statusText: 'Bad Gateway' });
     harness.detectChanges();
     expect(root.textContent).toContain('proof.jpg');
     button(root, 'Xác nhận đã giao').click();
-    http.expectOne('/api/orders/7/delivered').flush({});
+    const retry = await vi.waitFor(() => http.expectOne('/api/orders/7/delivered'));
+    retry.flush({});
     list(); detail('Delivered', 1); harness.detectChanges();
+    const savedUrl = 'https://api.cloudinary.com/image.webP';
+    http.expectOne('/api/orders/7/proofs').flush([{ id: 13, url: savedUrl }]);
+    harness.detectChanges();
     expect(root.textContent).toContain('Đã thanh toán');
     expect(root.textContent).toContain('Đã lưu 1 ảnh');
+    expect(root.querySelector('app-delivery-proof-gallery img')?.getAttribute('src')).toBe(savedUrl);
+    expect(releasePreview).toHaveBeenCalledWith('blob:proof-preview');
   });
 
   it('refreshes the list on assignment and opens a deep link from the toast', async () => {

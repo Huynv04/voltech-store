@@ -76,7 +76,15 @@
           "defaultConfiguration": "development"
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "configurations": {
+            "cart-jasmine": {
+              "runner": "karma",
+              "runnerConfig": "karma.cart.conf.cjs",
+              "browsers": ["ChromeHeadless"],
+              "include": ["src/app/core/stores/cart.spec.ts"]
+            }
+          }
         }
       }
     }

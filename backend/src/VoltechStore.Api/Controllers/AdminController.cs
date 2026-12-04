@@ -11,7 +11,7 @@ namespace VoltechStore.Api.Controllers;
 [Route("api/admin")]
 [Authorize(Roles = nameof(UserRole.Admin))]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AdminController(AdminReadService admin) : ControllerBase
+public sealed class AdminController(AdminReadService admin, DeliveryProofService proofs) : ControllerBase
 {
     [HttpGet("dashboard")]
     public Task<AdminDashboard> Dashboard(CancellationToken ct) => admin.DashboardAsync(ct);
@@ -28,5 +28,5 @@ public sealed class AdminController(AdminReadService admin) : ControllerBase
 
     [HttpGet("orders/{id:int}/proofs/{proofId:int}")]
     public async Task<IActionResult> Proof(int id, int proofId, CancellationToken ct)
-        => Ok(new { url = await admin.OpenProofAsync(id, proofId, ct) });
+        => Ok(new { url = await proofs.OpenForAdminAsync(id, proofId, ct) });
 }

@@ -1,0 +1,4 @@
+services:
+  frontend-web:
+    volumes:
+      - ./deploy/nginx-acme.conf.template:/etc/nginx/templates/default.conf.template:ro

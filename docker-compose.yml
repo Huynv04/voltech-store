@@ -1,21 +1,82 @@
+x-default-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres-db:
     image: postgres:16-alpine
-    container_name: voltech-postgres
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
       POSTGRES_DB: voltech_store_db
     ports:
-      - "5433:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U postgres -d voltech_store_db" ]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "voltech_store_db"]
       interval: 5s
       timeout: 5s
       retries: 5
 
+  backend-api:
+    build: ./backend
+    restart: unless-stopped
+    logging: *default-logging
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: "${APP_ENVIRONMENT:-Production}"
+      ConnectionStrings__DefaultConnection: "Host=postgres-db;Port=5432;Database=voltech_store_db;Username=postgres"
+      Database__Password: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      Database__InitializeOnStartup: "true"
+      SeedData__Mode: "${SEED_MODE:-None}"
+      ReverseProxy__Enabled: "true"
+      ReverseProxy__Address: "${PROXY_IP:-172.30.248.10}"
+      JwtSettings__SecretKey: "${JWT_SECRET_KEY:-}"
+      JwtSettings__Issuer: VoltechStore
+      JwtSettings__Audience: VoltechStore
+      Cloudinary__CloudName: "${CLOUDINARY_CLOUD_NAME:-}"
+      Cloudinary__ApiKey: "${CLOUDINARY_API_KEY:-}"
+      Cloudinary__ApiSecret: "${CLOUDINARY_API_SECRET:-}"
+      VNPay__TmnCode: "${VNPAY_TMN_CODE:-}"
+      VNPay__HashSecret: "${VNPAY_HASH_SECRET:-}"
+      VNPay__ReturnUrl: "${VNPAY_RETURN_URL:-}"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 4s
+      start_period: 30s
+      retries: 12
+
+  frontend-web:
+    build: ./frontend
+    restart: unless-stopped
+    logging: *default-logging
+    depends_on:
+      backend-api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+    networks:
+      default:
+        ipv4_address: "${PROXY_IP:-172.30.248.10}"
+
 volumes:
   postgres_data:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: "${COMPOSE_SUBNET:-172.30.248.0/24}"

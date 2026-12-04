@@ -58,3 +58,22 @@ Lần đo local dùng API build Release, PostgreSQL 16 trong Docker và k6 1.3.0
 | PostgreSQL lấy trang 20 sản phẩm kèm ảnh | 10,339 ms |
 
 PostgreSQL dùng `ix_products_catalog_filter` để thu hẹp danh mục và khoảng giá rồi kiểm tra điều kiện tên/SKU. Kết quả HTTP đạt ngưỡng 200 ms cho truy vấn và mức tải đã đo.
+
+## Chạy cả tìm kiếm và tranh mua cùng lúc
+
+Dùng PowerShell 7, Docker và k6 trên máy local. Với database benchmark đã tạo ở trên và hai biến môi trường đã đặt, chạy riêng API Release ở cổng `5249` để tránh nhầm với API dev.
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+dotnet run --project backend/src/VoltechStore.Api -c Release --no-launch-profile --urls http://127.0.0.1:5249
+```
+
+Sau khi API báo đang lắng nghe, chạy lệnh sau từ thư mục gốc ở terminal thứ hai.
+
+```powershell
+./scripts/benchmark/run-performance.ps1 -ReportPath docs/performance-results.md
+```
+
+Nếu k6 chưa có trong PATH, truyền `-K6` với đường dẫn `k6.exe`. Runner xác nhận đủ 100.000 sản phẩm seed và kiểm tra API đọc được fixture vừa thêm vào database benchmark. Runner đo truy vấn catalog trong 30 giây ở mức 30 request/giây sau warm-up, sau đó tạo 20 khách và 20 giỏ qua API.
+
+Mỗi khách gửi đúng một checkout COD tại cùng mốc thời gian. k6 yêu cầu đúng một HTTP `201`, 19 HTTP `409` với lỗi hết hàng, và độ trễ phát request lớn nhất dưới 250 ms so với mốc chung. Runner đối chiếu PostgreSQL để xác nhận một đơn đã bán một sản phẩm, tồn kho fixture còn 0 và không có sản phẩm âm kho. Mỗi lần chạy tạo fixture và tài khoản riêng trong database benchmark. Giữ dữ liệu ở đó để đối chiếu kết quả.

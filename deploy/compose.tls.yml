@@ -1,0 +1,31 @@
+services:
+  postgres-db:
+    ports: !reset []
+  backend-api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      SeedData__Mode: None
+  frontend-web:
+    ports: !override
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_DOMAIN: "${SITE_DOMAIN:?Set SITE_DOMAIN in .env}"
+      NGINX_ENVSUBST_FILTER: "^SITE_DOMAIN$"
+    volumes:
+      - ./deploy/nginx-tls.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - letsencrypt:/etc/letsencrypt:ro
+      - acme_webroot:/var/www/certbot:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/nginx-health && wget -q -O /dev/null http://backend-api:8080/health"]
+
+  certbot:
+    image: certbot/certbot:latest
+    profiles: [ops]
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - acme_webroot:/var/www/certbot
+
+volumes:
+  letsencrypt:
+  acme_webroot:

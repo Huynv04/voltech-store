@@ -2,20 +2,25 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { BehaviorSubject, distinctUntilChanged, finalize, map, merge, Observable, of, startWith, Subject, switchMap, tap } from 'rxjs';
+import { BehaviorSubject, defer, distinctUntilChanged, EMPTY, finalize, map, merge, Observable, of, startWith, Subject, switchMap, tap } from 'rxjs';
 import { Order, orderLabels, paymentLabels } from '../../core/services/orders';
 import { formatVnd } from '../../shared/format-vnd';
+import { DeliveryProofGalleryComponent } from '../../shared/delivery-proof-gallery';
 import { loadState } from '../../shared/load-state';
+import { prepareDeliveryPhoto } from './prepare-delivery-photo';
 import { ShipperApi, shipperError } from './shipper-api';
 import { ShipperLive } from './shipper-live';
 
 const MAX_PROOFS = 5;
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_SOURCE_BYTES = 40 * 1024 * 1024;
 const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+interface SelectedProof { file: File; previewUrl: string; }
+
+function fileKey(file: File): string { return `${file.name}:${file.size}:${file.lastModified}`; }
 
 @Component({
   selector: 'app-shipper-orders',
-  imports: [RouterLink],
+  imports: [RouterLink, DeliveryProofGalleryComponent],
   providers: [ShipperLive],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shipper-orders.html',
@@ -33,7 +38,8 @@ export class ShipperOrdersComponent implements OnInit {
   protected readonly paymentLabels = paymentLabels;
   protected readonly formatVnd = formatVnd;
   protected readonly busy = signal(false);
-  protected readonly files = signal<File[]>([]);
+  protected readonly preparing = signal(false);
+  protected readonly files = signal<SelectedProof[]>([]);
   protected readonly dragging = signal(false);
   protected readonly error = signal('');
   protected readonly fileError = signal('');
@@ -47,7 +53,7 @@ export class ShipperOrdersComponent implements OnInit {
     map(p => Number(p.get('id'))),
     distinctUntilChanged(),
     tap(() => {
-      this.files.set([]);
+      this.clearFiles();
       this.fileError.set('');
       this.error.set('');
       this.result.set('');
@@ -58,6 +64,8 @@ export class ShipperOrdersComponent implements OnInit {
   ), { initialValue: { kind: 'none' } as const });
 
   ngOnInit(): void { void this.live.connect(); }
+
+  constructor() { this.destroy.onDestroy(() => this.clearFiles()); }
 
   protected filter(status: string): void { this.query.next({ page: 1, status }); }
   protected page(page: number): void { this.query.next({ ...this.query.value, page }); }
@@ -84,6 +92,8 @@ export class ShipperOrdersComponent implements OnInit {
 
   protected removeFile(index: number): void {
     if (this.busy()) return;
+    const proof = this.files()[index];
+    if (proof) URL.revokeObjectURL(proof.previewUrl);
     this.files.update(files => files.filter((_, i) => i !== index));
     this.fileError.set('');
   }
@@ -94,26 +104,63 @@ export class ShipperOrdersComponent implements OnInit {
   }
 
   protected deliver(order: Order): void {
-    if (order.orderStatus !== 'Shipping' || this.files().length < 1) return;
-    this.run(order.id, this.api.deliver(order.id, this.files()), 'Đã xác nhận giao hàng.', true);
+    const selected = this.files();
+    if (order.orderStatus !== 'Shipping' || selected.length < 1 || this.busy()) return;
+    this.fileError.set('');
+    const request = defer(() => this.prepareFiles(selected)).pipe(
+      switchMap(files => files && this.files() === selected ? this.api.deliver(order.id, files) : EMPTY),
+    );
+    this.run(order.id, request, 'Đã xác nhận giao hàng.', true);
+  }
+
+  private async prepareFiles(selected: SelectedProof[]): Promise<File[] | null> {
+    this.preparing.set(true);
+    try {
+      const files: File[] = [];
+      for (const proof of selected) {
+        if (this.files() !== selected) return null;
+        try {
+          files.push(await prepareDeliveryPhoto(proof.file, proof.previewUrl));
+        } catch {
+          if (this.files() === selected) {
+            this.fileError.set(`Không thể tối ưu ảnh ${proof.file.name}. Hãy gỡ ảnh này và chọn lại.`);
+          }
+          return null;
+        }
+      }
+      return files;
+    } finally {
+      this.preparing.set(false);
+    }
   }
 
   private addFiles(input?: FileList | null): void {
     if (!input?.length || this.busy()) return;
     const selected = Array.from(input);
     if (selected.some(f => !/\.(jpe?g|png|webp)$/i.test(f.name) ||
-      (f.type && !allowedTypes.has(f.type)) || f.size < 1 || f.size > MAX_BYTES)) {
-      this.fileError.set('Chọn ảnh JPEG, PNG hoặc WebP có dung lượng từ 1 byte đến 10 MB.');
+      (f.type && !allowedTypes.has(f.type)) || f.size < 1 || f.size > MAX_SOURCE_BYTES)) {
+      this.fileError.set('Chọn ảnh JPEG, PNG hoặc WebP hợp lệ, tối đa 40 MB mỗi ảnh gốc.');
       return;
     }
-    const combined = [...this.files(), ...selected];
-    const unique = [...new Map(combined.map(file => [`${file.name}:${file.size}:${file.lastModified}`, file])).values()];
-    if (unique.length > MAX_PROOFS) {
+    const current = this.files();
+    const seen = new Set(current.map(proof => fileKey(proof.file)));
+    const additions = selected.filter(file => {
+      const key = fileKey(file);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (current.length + additions.length > MAX_PROOFS) {
       this.fileError.set('Chọn tối đa 5 ảnh cho mỗi đơn.');
       return;
     }
-    this.files.set(unique);
+    this.files.set([...current, ...additions.map(file => ({ file, previewUrl: URL.createObjectURL(file) }))]);
     this.fileError.set('');
+  }
+
+  private clearFiles(): void {
+    for (const proof of this.files()) URL.revokeObjectURL(proof.previewUrl);
+    this.files.set([]);
   }
 
   private run(id: number, request: Observable<unknown>, message: string, sentProof: boolean): void {
@@ -124,7 +171,7 @@ export class ShipperOrdersComponent implements OnInit {
     request.pipe(takeUntilDestroyed(this.destroy), finalize(() => this.busy.set(false))).subscribe({
       next: () => {
         if (Number(this.route.snapshot.queryParamMap.get('id')) === id) {
-          if (sentProof) { this.files.set([]); this.fileError.set(''); }
+          if (sentProof) { this.clearFiles(); this.fileError.set(''); }
           this.result.set(message);
         }
         this.refresh();

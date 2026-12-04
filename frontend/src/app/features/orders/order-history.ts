@@ -4,13 +4,14 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BehaviorSubject, catchError, finalize, map, Observable, of, startWith, switchMap, tap } from 'rxjs';
 import { Order, OrderPage, Orders, openSandboxPayment, orderError, orderLabels, paymentLabels } from '../../core/services/orders';
 import { formatVnd } from '../../shared/format-vnd';
+import { DeliveryProofGalleryComponent } from '../../shared/delivery-proof-gallery';
 
 type State = { kind: 'loading' | 'error' } | { kind: 'ready'; page: OrderPage };
 const date = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' });
 
 @Component({
   selector: 'app-order-history',
-  imports: [RouterLink],
+  imports: [RouterLink, DeliveryProofGalleryComponent],
   templateUrl: './order-history.html',
   styleUrl: './orders.scss',
 })
@@ -21,6 +22,7 @@ export class OrderHistoryComponent {
   protected readonly notice = inject(ActivatedRoute).snapshot.queryParamMap.get('notice');
   protected readonly busy = signal<number | null>(null);
   protected readonly confirming = signal<number | null>(null);
+  protected readonly openProofOrder = signal<number | null>(null);
   protected readonly error = signal('');
   protected readonly formatVnd = formatVnd;
   protected readonly orderLabels = orderLabels;

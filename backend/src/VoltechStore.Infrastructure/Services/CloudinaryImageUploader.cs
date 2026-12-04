@@ -48,7 +48,7 @@ public sealed class CloudinaryImageUploader(
         var cloud = configuration["Cloudinary:CloudName"];
         var folder = FormattableString.Invariant($"orders/pod/{orderId}");
         var prefix = $"/{Regex.Escape(cloud ?? string.Empty)}/image/authenticated/";
-        var pattern = FormattableString.Invariant($@"\A{prefix}(?:v\d+/)?({folder}/{orderId}-[a-f0-9]{{32}})\.webp\z");
+        var pattern = FormattableString.Invariant($@"\A{prefix}(?:s--[A-Za-z0-9_-]+--/)?(?:v[0-9]+/)?({folder}/{orderId}-[a-f0-9]{{32}})\.webp\z");
         if (!Uri.TryCreate(storedUrl, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
             uri.Host != "res.cloudinary.com" || Regex.Match(uri.AbsolutePath, pattern) is not { Success: true } match)
             throw new ImageUploadException("Đường dẫn ảnh PoD không hợp lệ.");

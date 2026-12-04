@@ -43,7 +43,16 @@
           @if (order.orderStatus === 'Delivered') {
             <button class="button button-primary" type="button" [disabled]="busy() !== null" (click)="run(order, 'complete')">Đã nhận hàng</button>
           }
+          @if (order.orderStatus === 'Delivered' || order.orderStatus === 'Completed') {
+            <button class="button button-outline" type="button" [attr.aria-expanded]="openProofOrder() === order.id"
+                    (click)="openProofOrder.set(openProofOrder() === order.id ? null : order.id)">
+              {{ openProofOrder() === order.id ? 'Ẩn ảnh giao hàng' : 'Xem ảnh giao hàng' }}
+            </button>
+          }
         </div>
+        @if (openProofOrder() === order.id && (order.orderStatus === 'Delivered' || order.orderStatus === 'Completed')) {
+          <app-delivery-proof-gallery [orderId]="order.id" />
+        }
       </article>
     } @empty {
       <div class="panel"><p>Chưa có đơn hàng ở trang này.</p><a class="text-link" routerLink="/products">Khám phá sản phẩm</a></div>

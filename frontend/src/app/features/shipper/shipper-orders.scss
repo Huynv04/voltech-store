@@ -30,3 +30,4 @@ select { padding: .4rem .55rem; border: 1px solid #bfb4aa; border-radius: .45rem
   display: flex; flex-wrap: wrap; align-items: center; gap: .6rem;
 }
 @media (width <= 780px) { .split { grid-template-columns: minmax(0, 1fr); } }
+.local-proof { width: 5rem; height: 5rem; object-fit: contain; border-radius: .4rem; }
