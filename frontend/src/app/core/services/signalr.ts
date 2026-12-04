@@ -2,7 +2,7 @@ import { DestroyRef, inject, signal } from '@angular/core';
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { firstValueFrom, Subject } from 'rxjs';
 import { Auth } from './auth';
-
+import { environment } from '../../../environments/environment';
 interface OrderNotice { orderId: number; orderCode: string; }
 
 export class OrderLiveConnection {
@@ -14,7 +14,7 @@ export class OrderLiveConnection {
   readonly status = signal<'offline' | 'connecting' | 'online'>('offline');
 
   constructor(private readonly role: 'Admin' | 'Shipper',
-              private readonly event: 'ReceiveNewOrder' | 'OrderAssigned') {
+    private readonly event: 'ReceiveNewOrder' | 'OrderAssigned') {
     inject(DestroyRef).onDestroy(() => {
       const connection = this.connection;
       this.connection = null;
@@ -42,8 +42,9 @@ export class OrderLiveConnection {
   }
 
   private buildConnection(): HubConnection {
+    const hubUrl = environment.apiBaseUrl.replace(/\/api\/?$/, '/orderHub');
     const version = this.auth.sessionVersion;
-    const connection = new HubConnectionBuilder().withUrl('/orderHub', {
+    const connection = new HubConnectionBuilder().withUrl(hubUrl, {
       accessTokenFactory: async () => {
         const token = this.auth.accessToken();
         const expiration = this.auth.accessTokenExpiresAt();

@@ -71,9 +71,13 @@ builder.Services.AddProblemDetails();
 // CORS cho Angular
 builder.Services.AddCors(options =>
 {
+    var corsOrigins = new List<string> { "http://localhost:4200" };
+    var vercelOrigin = builder.Configuration["Cors:FrontendOrigin"];
+    if (!string.IsNullOrWhiteSpace(vercelOrigin))
+        corsOrigins.Add(vercelOrigin.Trim().TrimEnd('/'));
     options.AddPolicy("FrontendPolicy", policy =>
     {
-        policy.WithOrigins("http://localhost:4200")
+        policy.WithOrigins(corsOrigins.ToArray())
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();

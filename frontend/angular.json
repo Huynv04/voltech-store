@@ -30,7 +30,9 @@
                 "input": "public"
               }
             ],
-            "styles": ["src/styles.scss"]
+            "styles": [
+              "src/styles.scss"
+            ]
           },
           "configurations": {
             "production": {
@@ -58,6 +60,14 @@
                   "with": "src/environments/environment.development.ts"
                 }
               ]
+            },
+            "vercel": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.vercel.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -81,8 +91,12 @@
             "cart-jasmine": {
               "runner": "karma",
               "runnerConfig": "karma.cart.conf.cjs",
-              "browsers": ["ChromeHeadless"],
-              "include": ["src/app/core/stores/cart.spec.ts"]
+              "browsers": [
+                "ChromeHeadless"
+              ],
+              "include": [
+                "src/app/core/stores/cart.spec.ts"
+              ]
             }
           }
         }
