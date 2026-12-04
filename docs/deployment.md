@@ -23,10 +23,10 @@ Trỏ DNS của domain về VPS, mở cổng TCP 80 và 443, và đặt `SITE_DO
 Trên VPS Linux, dùng Docker Compose v2 có hỗ trợ `!override` (2.24.4 trở lên). Chạy từ thư mục gốc repo. Thay hai giá trị mẫu trong lệnh Certbot bằng domain và email thực tế.
 
 ```sh
-docker compose -f docker-compose.yml -f compose.tls.yml -f compose.acme.yml up -d --build --wait
-docker compose -f docker-compose.yml -f compose.tls.yml run --rm --no-deps certbot certonly \
+docker compose -f docker-compose.yml -f deploy/compose.tls.yml -f deploy/compose.acme.yml up -d --build --wait
+docker compose -f docker-compose.yml -f deploy/compose.tls.yml run --rm --no-deps certbot certonly \
   --webroot --webroot-path /var/www/certbot -d shop.example.com --email ops@example.com --agree-tos --non-interactive
-docker compose -f docker-compose.yml -f compose.tls.yml up -d --wait
+docker compose -f docker-compose.yml -f deploy/compose.tls.yml up -d --wait
 ```
 
 Override ACME phục vụ challenge qua HTTP trong lần cấp đầu. Sau khi cấp, bỏ override ACME để Nginx đọc chứng chỉ từ volume `letsencrypt` và redirect HTTP sang HTTPS. Kiểm tra `https://<domain>/health` và storefront. Khi thay đổi domain, cấp chứng chỉ cho hostname mới trước khi bật cấu hình HTTPS tương ứng. [Hướng dẫn webroot và gia hạn Certbot](https://eff-certbot.readthedocs.io/en/stable/using.html)
