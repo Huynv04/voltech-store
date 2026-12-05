@@ -25,6 +25,8 @@ public sealed class ProductService(
             query = query.Where(p => EF.Property<decimal>(p, CatalogPriceProperty) <= max);
         if (filter.InStock is bool inStock)
             query = query.Where(p => (p.StockQuantity > 0) == inStock);
+        if (includeInactive && filter.MaxStock is int maxStock)
+            query = query.Where(p => p.StockQuantity <= maxStock);
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
             query = textSearch.Apply(query, filter.SearchTerm.Trim());
 
@@ -44,6 +46,16 @@ public sealed class ProductService(
 
     public async Task<ProductDto> GetAsync(int id, bool includeInactive, CancellationToken ct)
         => ToDto(await FindAsync(id, includeInactive, ct));
+
+    public async Task SetVisibilityAsync(int id, bool isActive, CancellationToken ct)
+    {
+        var updatedAt = DateTime.UtcNow;
+        var updated = await VisibleProducts(true).Where(p => p.Id == id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.IsActive, isActive)
+                .SetProperty(p => p.UpdatedAt, updatedAt), ct);
+        if (updated == 0)
+            throw new KeyNotFoundException("Không tìm thấy sản phẩm.");
+    }
 
     public async Task<ProductDto> CreateAsync(SaveProductRequest request, CancellationToken ct)
     {

@@ -3,7 +3,8 @@ using System.ComponentModel.DataAnnotations;
 namespace VoltechStore.Application.DTOs.Catalog;
 
 public sealed record SaveCategoryRequest(string Name, string? Description);
-public sealed record CategoryDto(int Id, string Name, string Slug, string? Description);
+public sealed record CategoryDto(int Id, string Name, string Slug, string? Description, int? ProductCount = null);
+public sealed record ProductVisibilityRequest([Required] bool? IsActive);
 
 public sealed record SaveProductRequest(
     int CategoryId, string Name, string Sku, decimal Price, decimal? DiscountPrice,
@@ -31,5 +32,7 @@ public sealed class ProductQuery
     public decimal? MinPrice { get; init; }
     public decimal? MaxPrice { get; init; }
     public bool? InStock { get; init; }
+    [Range(0, 2147483647)]
+    public int? MaxStock { get; init; }
     public string? Sort { get; init; }
 }

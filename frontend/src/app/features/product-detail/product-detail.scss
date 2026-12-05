@@ -22,7 +22,7 @@
   place-items: center;
   overflow: hidden;
   border-radius: 1rem;
-  background: #f0eae3;
+  background: var(--green-light);
   color: var(--ink-muted);
 }
 .main-image img, .thumbnails img { width: 100%; height: 100%; object-fit: contain; }
@@ -66,12 +66,12 @@
   display: inline-grid;
   grid-template-columns: 2.65rem minmax(3.5rem, 5rem) 2.65rem;
   align-items: stretch;
-  border: 1px solid #bfb4aa;
+  border: 1px solid var(--border);
   border-radius: .55rem;
 }
 .stepper input, .stepper button { min-width: 0; min-height: 2.65rem; text-align: center; }
 .stepper input {
-  border-inline: 1px solid #bfb4aa;
+  border-inline: 1px solid var(--border);
   appearance: textfield;
   &::-webkit-inner-spin-button { appearance: none; }
 }

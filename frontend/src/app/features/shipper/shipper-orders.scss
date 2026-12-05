@@ -15,12 +15,12 @@ dd, .file-list span { overflow-wrap: anywhere; }
 table { border-collapse: collapse; width: 100%; text-align: start; }
 th, td { padding: .65rem .45rem; border-bottom: 1px solid var(--border); vertical-align: top; text-align: start; }
 th { color: var(--ink-muted); font-size: .84rem; }
-select { padding: .4rem .55rem; border: 1px solid #bfb4aa; border-radius: .45rem; background: var(--surface); }
+select { padding: .4rem .55rem; border: 1px solid var(--border); border-radius: .45rem; background: var(--surface); }
 .pager { margin-top: .75rem; }
 .items { padding: .65rem 0; border-block: 1px solid var(--border); }
-.collection { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem; padding: .65rem; border-radius: .5rem; background: #f7e9df; }
-.dropzone { display: grid; gap: .5rem; border: 1px dashed #b98b72; border-radius: .65rem; padding: .85rem; }
-.dropzone.dragging { background: #f7e9df; }
+.collection { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem; padding: .65rem; border-radius: .5rem; background: var(--green-light); }
+.dropzone { display: grid; gap: .5rem; border: 1px dashed var(--accent); border-radius: .65rem; padding: .85rem; }
+.dropzone.dragging { background: var(--green-light); }
 .dropzone input { width: 100%; }
 .file-list li { display: flex; align-items: center; justify-content: space-between; gap: .45rem; padding-block: .3rem; }
 .toast {

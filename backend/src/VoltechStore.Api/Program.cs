@@ -15,11 +15,17 @@ using VoltechStore.Infrastructure.Persistence;
 using VoltechStore.Infrastructure.Persistence.Seeders;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Host.UseSerilog((_, logging) => logging
-    .Enrich.FromLogContext()
-    .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
-    .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", Serilog.Events.LogEventLevel.Warning)
-    .WriteTo.Console(new JsonFormatter(renderMessage: true)));
+builder.Host.UseSerilog((context, logging) =>
+{
+    logging.Enrich.FromLogContext()
+        .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
+        .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", Serilog.Events.LogEventLevel.Warning);
+
+    if (context.HostingEnvironment.IsDevelopment())
+        logging.WriteTo.Console();
+    else
+        logging.WriteTo.Console(new JsonFormatter(renderMessage: true));
+});
 
 if (builder.Configuration["Database:Password"] is { } databasePassword)
 {

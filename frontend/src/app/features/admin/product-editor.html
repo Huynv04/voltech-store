@@ -1,0 +1,49 @@
+<div class="management-heading">
+  <div><a class="back-link" routerLink="/admin/products">← Danh sách sản phẩm</a>
+    <h1>{{ id === null ? 'Thêm sản phẩm' : 'Chỉnh sửa sản phẩm' }}</h1></div>
+</div>
+@if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+@if (success()) { <p class="connection" role="status">{{ success() }}</p> }
+@if (detail().kind === 'loading') { <p role="status">Đang tải sản phẩm…</p> }
+@if (detail().kind === 'error') { <p class="error" role="alert">Không tải được sản phẩm.</p> }
+@if (detail().kind === 'ready') {
+  <section class="panel fields editor-panel">
+    <form class="fields" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      
+      <label for="product-name">Tên sản phẩm</label><input id="product-name" formControlName="name" maxlength="200" />
+      <label for="product-sku">SKU</label><input id="product-sku" formControlName="sku" maxlength="64" />
+      <label for="product-category">Danh mục</label>
+      <select id="product-category" formControlName="categoryId">
+        <option [ngValue]="null">Chọn danh mục</option>
+        @let groups = categories();
+        @if (groups.kind === 'ready') {
+          @for (category of groups.value; track category.id) { <option [ngValue]="category.id">{{ category.name }}</option> }
+        }
+      </select>
+      @if (categories().kind === 'error') { <p class="error">Chưa tải được danh mục.</p> }
+      <div class="form-columns">
+        <label>Giá (₫)<input type="number" min="1000" step=".01" formControlName="price" /></label>
+        <label>Giá giảm (₫)<input type="number" min=".01" step=".01" formControlName="discountPrice" /></label>
+      </div>
+      <label for="product-stock">Tồn kho</label><input id="product-stock" type="number" min="0" step="1" formControlName="stockQuantity" />
+      <label for="product-description">Mô tả</label><textarea id="product-description" rows="3" formControlName="description"></textarea>
+      <label class="checkbox"><input type="checkbox" formControlName="isActive" /> Hiển thị trên cửa hàng</label>
+      <button class="button button-primary" type="submit" [disabled]="busy()">Lưu sản phẩm</button>
+    </form>
+    @if (selected(); as item) {
+      <section class="fields photos">
+        <h2>Ảnh sản phẩm</h2>
+        <label for="product-image">JPEG, PNG hoặc WebP dưới 5 MB</label>
+        <input id="product-image" #file type="file" accept="image/jpeg,image/png,image/webp" />
+        <button class="button button-outline" type="button" [disabled]="busy()" (click)="upload(file)">Tải ảnh lên</button>
+        <div class="image-grid">
+          @for (image of item.images; track image.id) {
+            <figure><img [src]="image.imageUrl" alt="Ảnh sản phẩm" loading="lazy" />
+              <button class="text-action danger" [disabled]="busy()" (click)="removeImage(item, image.id)">Gỡ ảnh</button>
+            </figure>
+          }
+        </div>
+      </section>
+    }
+  </section>
+}

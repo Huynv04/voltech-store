@@ -1,0 +1,86 @@
+<div class="dashboard-heading">
+  <div><h1>Bảng điều khiển</h1><p>Theo dõi doanh thu, tồn kho và đơn hàng của cửa hàng.</p></div>
+  <button class="button button-outline" type="button" (click)="refresh.next()">Tải lại</button>
+</div>
+@let view = state();
+@if (view.kind === 'loading') { <p role="status">Đang tải tổng quan…</p> }
+@if (view.kind === 'error') { <p role="alert">Chưa tải được dữ liệu tổng quan.</p> }
+@if (view.kind === 'ready') {
+  @let data = view.value;
+  @let top = data.bestSellingProducts ?? [];
+  <dl class="kpi-grid">
+    <div class="card kpi"><span class="kpi-icon revenue-icon" aria-hidden="true">₫</span>
+      <dt>{{ data.totalRevenue === undefined ? 'Doanh thu 30 ngày' : 'Tổng doanh thu' }}</dt>
+      <dd>{{ formatVnd(data.totalRevenue ?? data.revenue) }}</dd><p>Đơn đã thanh toán</p>
+    </div>
+    <div class="card kpi"><span class="kpi-icon pending-icon" aria-hidden="true">◷</span>
+      <dt>Đơn chờ xử lý</dt><dd>{{ data.pending | number:'1.0-0':'vi' }}</dd><p>Đơn chờ xác nhận</p>
+    </div>
+    <div class="card kpi"><span class="kpi-icon orders-icon" aria-hidden="true">▤</span>
+      <dt>{{ data.ordersThisMonth === undefined ? 'Đơn trong 30 ngày' : 'Tổng đơn hàng tháng' }}</dt>
+      <dd>{{ (data.ordersThisMonth ?? data.orders) | number:'1.0-0':'vi' }}</dd>
+    </div>
+    <div class="card kpi"><span class="kpi-icon stock-icon" aria-hidden="true">◇</span>
+      <dt>Sản phẩm sắp hết</dt><dd>{{ data.lowStockProducts ?? '—' }}</dd><p>Sản phẩm đang bán còn tối đa 5</p>
+    </div>
+  </dl>
+
+  <div class="charts">
+    <section class="card chart-card">
+      <header class="card-heading">
+        <div><h2>Doanh thu theo tháng</h2><p>Tổng tiền các đơn đã thanh toán</p></div>
+        @if (data.revenueYear; as selectedYear) {
+          <label class="year">
+            Năm
+            <select #yearSelect aria-label="Năm doanh thu" (change)="selectYear(yearSelect.value)">
+              @for (year of data.revenueYears ?? [selectedYear]; track year) {
+                <option [value]="year" [selected]="year === selectedYear">{{ year }}</option>
+              }
+            </select>
+          </label>
+        }
+      </header>
+      @if (data.monthlyRevenue?.length) {
+        <div class="line-chart"><canvas #revenueChart role="img" aria-label="Doanh thu theo tháng"></canvas></div>
+      } @else { <p class="empty">Chưa có số liệu doanh thu theo tháng.</p> }
+    </section>
+
+    <section class="card chart-card">
+      <header class="card-heading"><div><h2>Sản phẩm bán chạy</h2><p>Top 5 theo số lượng đã thanh toán</p></div></header>
+      @if (top.length) {
+        <div class="donut">
+          <canvas #salesChart aria-hidden="true"></canvas>
+          <div><strong>{{ units(top) | number:'1.0-0':'vi' }}</strong><span>Sản phẩm đã bán</span></div>
+        </div>
+        <ol class="sales-list">
+          @for (product of top; track $index) {
+            <li><span class="dot" [style.background]="colors[$index]"></span><span>{{ product.name }}</span><strong>{{ product.quantity | number:'1.0-0':'vi' }}</strong></li>
+          }
+        </ol>
+      } @else { <p class="empty">Chưa có sản phẩm đã bán.</p> }
+    </section>
+  </div>
+
+  <section class="card orders-card">
+    <header class="card-heading">
+      <div><h2>5 đơn hàng mới nhất</h2><p>Theo dõi trạng thái và xử lý đơn hàng gần đây</p></div>
+      <a class="all-orders" routerLink="/admin/orders">Tất cả đơn hàng ↗</a>
+    </header>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Thời gian đặt</th><th>Tổng tiền</th><th>Thanh toán</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+      <tbody>
+        @for (order of data.recentOrders; track order.id) {
+          <tr>
+            <td><strong>{{ order.orderCode }}</strong></td>
+            <td><span class="customer"><span class="initial" aria-hidden="true">{{ order.receiverName.slice(0, 1).toUpperCase() }}</span>{{ order.receiverName }}</span></td>
+            <td>{{ order.createdAt | date:'dd/MM/yyyy · HH:mm':'+0700' }}</td>
+            <td>{{ formatVnd(order.totalAmount) }}</td>
+            <td><span class="badge" [class.positive]="order.paymentStatus === 'Paid'">{{ paymentLabels[order.paymentStatus] }}</span></td>
+            <td><span class="badge status" [class.positive]="order.orderStatus === 'Completed' || order.orderStatus === 'Delivered'" [class.shipping]="order.orderStatus === 'Shipping'">{{ orderLabels[order.orderStatus] }}</span></td>
+            <td><a class="order-action" [routerLink]="['/admin/orders', order.id]" [attr.aria-label]="'Xử lý đơn ' + order.orderCode">Xử lý ↗</a></td>
+          </tr>
+        } @empty { <tr><td colspan="7">Chưa có đơn hàng.</td></tr> }
+      </tbody>
+    </table></div>
+  </section>
+}

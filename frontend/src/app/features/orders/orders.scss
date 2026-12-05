@@ -17,7 +17,7 @@ h2, legend { font-size: 1.05rem; font-weight: 750; }
 .fields, .summary, .order-card { display: grid; gap: .7rem; }
 .fields label { font-weight: 650; }
 .fields input:not([type=radio]), .fields textarea {
-  width: 100%; min-height: 2.65rem; padding: .5rem .65rem; border: 1px solid #bfb4aa; border-radius: .5rem;
+  width: 100%; min-height: 2.65rem; padding: .5rem .65rem; border: 1px solid var(--border); border-radius: .5rem;
 }
 .fields textarea { resize: vertical; }
 .fields fieldset { margin-top: .5rem; }
@@ -28,7 +28,7 @@ h2, legend { font-size: 1.05rem; font-weight: 750; }
 .line span:last-child, .total strong { flex-shrink: 0; }
 .total strong, .error { color: var(--accent); }
 .muted { color: var(--ink-muted); font-size: .88rem; }
-.badges span { border-radius: .5rem; background: #f5ebe4; padding: .25rem .5rem; font-size: .85rem; }
+.badges span { border-radius: .5rem; background: var(--green-light); padding: .25rem .5rem; font-size: .85rem; }
 .actions:empty { display: none; }
 .pager { justify-content: center; margin-block: 1rem; }
 @media (width <= 690px) { .checkout-grid { grid-template-columns: minmax(0, 1fr); } }

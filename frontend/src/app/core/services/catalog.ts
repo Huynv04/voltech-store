@@ -7,6 +7,7 @@ export interface Category {
   name: string;
   slug: string;
   description: string | null;
+  productCount?: number | null;
 }
 
 export interface CatalogProduct {

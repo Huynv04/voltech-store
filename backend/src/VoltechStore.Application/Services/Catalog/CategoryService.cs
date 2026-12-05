@@ -9,7 +9,8 @@ public sealed class CategoryService(IAppDbContext db)
 {
     public Task<List<CategoryDto>> ListAsync(CancellationToken ct)
         => db.Categories.AsNoTracking().OrderBy(c => c.Name).ThenBy(c => c.Id)
-            .Select(c => new CategoryDto(c.Id, c.Name, c.Slug, c.Description)).ToListAsync(ct);
+            .Select(c => new CategoryDto(c.Id, c.Name, c.Slug, c.Description,
+                db.Products.Count(p => p.CategoryId == c.Id))).ToListAsync(ct);
 
     public async Task<CategoryDto> GetAsync(int id, CancellationToken ct)
         => ToDto(await FindAsync(id, ct));

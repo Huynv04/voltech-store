@@ -20,10 +20,10 @@
   min-height: 26rem;
   padding: clamp(1.5rem, 4vw, 3rem);
   background:
-    radial-gradient(ellipse at 115% 26%, #d96c41 0, #853b2c 22%, transparent 56%),
+    radial-gradient(ellipse at 115% 26%, #557d5c 0, #2e5b48 22%, transparent 56%),
     repeating-radial-gradient(ellipse at 110% 30%, #ffffff12 0 1px, transparent 1px 30px),
-    #231b1a;
-  color: #fff6ed;
+    var(--green-dark);
+  color: #f3f9f1;
 
   p {
     max-width: 20ch;
@@ -35,7 +35,7 @@
 }
 
 .aside-brand {
-  color: #ffbc9e;
+  color: var(--green-selected);
   font-weight: 700;
 }
 
@@ -81,7 +81,7 @@ form {
     min-height: 2.85rem;
     padding: 0.55rem 0.75rem;
     background: var(--surface);
-    border: 1px solid #bfb4aa;
+    border: 1px solid var(--border);
     border-radius: 0.6rem;
     font: inherit;
     font-size: 1rem;

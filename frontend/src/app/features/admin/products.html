@@ -1,85 +1,71 @@
-<div class="toolbar">
-  <h1>Sản phẩm</h1>
-  <button class="button button-outline" type="button" (click)="edit(null)">Thêm sản phẩm</button>
+<div class="management-heading">
+  <div><h1>Quản lý sản phẩm</h1><p>Quản lý giá bán, tồn kho và hiển thị trên cửa hàng.</p></div>
+  <a class="button button-primary" routerLink="/admin/products/new">＋ Thêm sản phẩm</a>
 </div>
 @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-@if (success()) { <p class="connection" role="status">{{ success() }}</p> }
-<div class="split">
-  <section class="panel table-scroll">
-    <form class="actions" role="search" (submit)="$event.preventDefault(); search(term.value)">
-      <input #term aria-label="Tên hoặc SKU" placeholder="Tìm tên hoặc SKU" maxlength="100" />
-      <button class="button button-outline">Tìm</button>
-    </form>
-    @let view = products();
-    @if (view.kind === 'loading') { <p role="status">Đang tải sản phẩm…</p> }
-    @if (view.kind === 'error') { <button class="button button-outline" (click)="search(term.value)">Tải lại sản phẩm</button> }
-    @if (view.kind === 'ready') {
-      <table>
-        <thead><tr><th>Sản phẩm</th><th>Giá</th><th>Tồn</th><th>Thao tác</th></tr></thead>
-        <tbody>
-          @for (item of view.value.items; track item.id) {
-            <tr>
-              <td><strong>{{ item.name }}</strong><p class="muted">{{ item.sku }} · {{ item.isActive ? 'Đang bán' : 'Đang ẩn' }}</p></td>
-              <td>{{ formatVnd(item.discountPrice ?? item.price) }}</td><td>{{ item.stockQuantity }}</td>
-              <td><div class="actions">
-                <button class="text-action" [disabled]="busy()" (click)="edit(item)">Sửa</button>
-                @if (removing() === item.id) {
-                  <button class="text-action danger" [disabled]="busy()" (click)="remove(item)">Xác nhận xóa</button>
-                  <button class="text-action" (click)="removing.set(null)">Giữ lại</button>
-                } @else {
-                  <button class="text-action danger" [disabled]="busy()" (click)="removing.set(item.id)">Xóa mềm</button>
-                }
-              </div></td>
-            </tr>
-          } @empty { <tr><td colspan="4">Không tìm thấy sản phẩm.</td></tr> }
-        </tbody>
-      </table>
-      @if (view.value.page > 1 || view.value.totalCount > view.value.pageSize) {
-        <nav class="actions pager" aria-label="Phân trang sản phẩm">
-          <button class="button button-outline" [disabled]="view.value.page <= 1" (click)="page(view.value.page - 1)">Trước</button>
-          <span>Trang {{ view.value.page }}</span>
-          <button class="button button-outline" [disabled]="view.value.page * view.value.pageSize >= view.value.totalCount" (click)="page(view.value.page + 1)">Sau</button>
-        </nav>
-      }
+<form class="management-filters" role="search" (submit)="$event.preventDefault(); filter(term.value, category.value, stock.value)">
+  <input #term type="search" aria-label="Tên hoặc SKU" placeholder="Tìm tên sản phẩm hoặc SKU…" maxlength="100" [disabled]="busy()" />
+  <select #category aria-label="Danh mục" [disabled]="busy()" (change)="filter(term.value, category.value, stock.value)">
+    <option value="">Tất cả danh mục</option>
+    @let groups = categories();
+    @if (groups.kind === 'ready') {
+      @for (group of groups.value; track group.id) { <option [value]="group.id">{{ group.name }}</option> }
     }
-  </section>
-  <section class="panel fields">
-    <form class="fields" [formGroup]="form" (ngSubmit)="save()" novalidate>
-      <h2>{{ selected() ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h2>
-      <label for="product-name">Tên sản phẩm</label><input id="product-name" formControlName="name" maxlength="200" />
-      <label for="product-sku">SKU</label><input id="product-sku" formControlName="sku" maxlength="64" />
-      <label for="product-category">Danh mục</label>
-      <select id="product-category" formControlName="categoryId">
-        <option [ngValue]="null">Chọn danh mục</option>
-        @let groups = categories();
-        @if (groups.kind === 'ready') {
-          @for (category of groups.value; track category.id) { <option [ngValue]="category.id">{{ category.name }}</option> }
-        }
-      </select>
-      @if (categories().kind === 'error') { <p class="error">Chưa tải được danh mục.</p> }
-      <div class="form-columns">
-        <label>Giá (₫)<input type="number" min="1000" step=".01" formControlName="price" /></label>
-        <label>Giá giảm (₫)<input type="number" min=".01" step=".01" formControlName="discountPrice" /></label>
-      </div>
-      <label for="product-stock">Tồn kho</label><input id="product-stock" type="number" min="0" step="1" formControlName="stockQuantity" />
-      <label for="product-description">Mô tả</label><textarea id="product-description" rows="3" formControlName="description"></textarea>
-      <label class="checkbox"><input type="checkbox" formControlName="isActive" /> Hiển thị trên cửa hàng</label>
-      <button class="button button-primary" type="submit" [disabled]="busy()">Lưu sản phẩm</button>
-    </form>
-    @if (selected(); as item) {
-      <section class="fields photos">
-        <h2>Ảnh sản phẩm</h2>
-        <label for="product-image">JPEG, PNG hoặc WebP dưới 5 MB</label>
-        <input id="product-image" #file type="file" accept="image/jpeg,image/png,image/webp" />
-        <button class="button button-outline" type="button" [disabled]="busy()" (click)="upload(file)">Tải ảnh lên</button>
-        <div class="image-grid">
-          @for (image of item.images; track image.id) {
-            <figure><img [src]="image.imageUrl" alt="Ảnh sản phẩm" loading="lazy" />
-              <button class="text-action danger" [disabled]="busy()" (click)="removeImage(item, image.id)">Gỡ ảnh</button>
-            </figure>
-          }
-        </div>
-      </section>
+  </select>
+  <select #stock aria-label="Tồn kho" [disabled]="busy()" (change)="filter(term.value, category.value, stock.value)">
+    <option value="">Mọi mức tồn kho</option><option value="available">Còn hàng</option>
+    <option value="low">Sắp hết (1–5)</option><option value="out">Hết hàng</option>
+  </select>
+  <button class="button button-outline" type="submit" [disabled]="busy()">Tìm kiếm</button>
+</form>
+<section class="management-table">
+  @let view = products();
+  <header class="management-table-header"><h2>Danh sách sản phẩm</h2>
+    @if (view.kind === 'ready') { <span class="management-badge">{{ view.value.totalCount }} sản phẩm</span> }
+  </header>
+  @if (view.kind === 'loading') { <p class="table-message" role="status">Đang tải sản phẩm…</p> }
+  @if (view.kind === 'error') { <p class="table-message error" role="alert">Chưa tải được sản phẩm. Hãy thử tìm kiếm lại.</p> }
+  @if (view.kind === 'ready') {
+    <div class="table-scroll"><table>
+      <thead><tr><th>Ảnh</th><th>Mã SKU</th><th>Tên sản phẩm</th><th>Danh mục</th><th>Giá bán</th><th>Tồn kho</th><th>Hiển thị</th><th>Hành động</th></tr></thead>
+      <tbody>
+        @for (item of view.value.items; track item.id) {
+          <tr>
+            <td>@if (item.imageUrl || item.images[0]?.imageUrl; as src) {
+              <img class="table-thumb" [src]="src" alt="" loading="lazy" />
+            } @else { <span class="table-thumb placeholder" aria-label="Chưa có ảnh">—</span> }</td>
+            <td class="muted">{{ item.sku }}</td><td><strong>{{ item.name }}</strong></td>
+            <td>{{ categoryName(item.categoryId) }}</td>
+            <td>@if (item.discountPrice !== null) { <del class="muted">{{ formatVnd(item.price) }}</del> }
+              <strong class="table-price">{{ formatVnd(item.discountPrice ?? item.price) }}</strong></td>
+            <td><span class="management-badge" [class.stock-low]="item.stockQuantity <= 5">{{ item.stockQuantity }}</span></td>
+            <td><button class="visibility-toggle" type="button" role="switch" [attr.aria-checked]="item.isActive"
+                        [attr.aria-label]="'Hiển thị ' + item.name" [disabled]="busy()" (click)="toggle(item)">
+              <span class="switch-track" aria-hidden="true"></span>{{ item.isActive ? 'Đang bán' : 'Đã ẩn' }}
+            </button></td>
+            <td><div class="actions row-actions">
+              @if (removing() === item.id) {
+                <button class="icon-action" [disabled]="busy()" (click)="remove(item)">Xác nhận xóa</button>
+                <button class="icon-action" [disabled]="busy()" (click)="removing.set(null)">Giữ lại</button>
+              } @else {
+                <a class="icon-action" [routerLink]="['/admin/products', item.id, 'edit']" [attr.aria-label]="'Chỉnh sửa ' + item.name" title="Chỉnh sửa">
+                  <lucide-icon [img]="editIcon" [size]="16" aria-hidden="true" />
+                </a>
+                <button class="icon-action" type="button" [disabled]="busy()" [attr.aria-label]="'Xóa ' + item.name" title="Xóa" (click)="removing.set(item.id)">
+                  <lucide-icon [img]="deleteIcon" [size]="16" aria-hidden="true" />
+                </button>
+              }
+            </div></td>
+          </tr>
+        } @empty { <tr><td colspan="8">Không tìm thấy sản phẩm.</td></tr> }
+      </tbody>
+    </table></div>
+    @if (view.value.page > 1 || view.value.totalCount > view.value.pageSize) {
+      <nav class="actions pagination" aria-label="Phân trang sản phẩm">
+        <button class="button button-outline" [disabled]="busy() || view.value.page <= 1" (click)="page(view.value.page - 1)">Trước</button>
+        <span>Trang {{ view.value.page }} · {{ view.value.totalCount }} sản phẩm</span>
+        <button class="button button-outline" [disabled]="busy() || view.value.page * view.value.pageSize >= view.value.totalCount" (click)="page(view.value.page + 1)">Sau</button>
+      </nav>
     }
-  </section>
-</div>
+  }
+</section>

@@ -1,104 +1,52 @@
-<div class="toolbar">
-  <h1>Đơn hàng</h1>
-  <label>Trạng thái
-    <select #status (change)="filter(status.value)">
-      <option value="">Tất cả</option>
-      @for (value of states; track value) { <option [value]="value">{{ orderLabels[value] }}</option> }
-    </select>
-  </label>
-</div>
-@if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-<div class="split">
-  <section class="panel table-scroll">
-    @let rows = list();
-    @if (rows.kind === 'loading') { <p role="status">Đang tải đơn hàng…</p> }
-    @if (rows.kind === 'error') { <button class="button button-outline" (click)="filter(status.value)">Tải lại đơn hàng</button> }
-    @if (rows.kind === 'ready') {
-      <table>
-        <thead><tr><th>Mã đơn</th><th>Trạng thái</th><th>Tổng tiền</th></tr></thead>
-        <tbody>
-          @for (row of rows.value.items; track row.id) {
-            <tr>
-              <td><a class="text-action" routerLink="/admin/orders" [queryParams]="{ id: row.id }">{{ row.orderCode }}</a>
-                <p class="muted">{{ row.receiverName }}</p></td>
-              <td>{{ orderLabels[row.orderStatus] }}<p class="muted">{{ row.paymentMethod }} · {{ paymentLabels[row.paymentStatus] }}</p></td>
-              <td>{{ formatVnd(row.totalAmount) }}</td>
-            </tr>
-          } @empty { <tr><td colspan="3">Không có đơn hàng phù hợp.</td></tr> }
-        </tbody>
-      </table>
-      @if (rows.value.page > 1 || rows.value.hasMore) {
-        <nav class="actions pager" aria-label="Phân trang đơn hàng">
-          <button class="button button-outline" [disabled]="rows.value.page === 1" (click)="page(rows.value.page - 1)">Trước</button>
-          <span>Trang {{ rows.value.page }}</span>
-          <button class="button button-outline" [disabled]="!rows.value.hasMore" (click)="page(rows.value.page + 1)">Sau</button>
-        </nav>
-      }
+<div class="management-heading"><div><h1>Quản lý đơn hàng</h1><p>Theo dõi thanh toán và trạng thái giao hàng.</p></div></div>
+<form class="management-filters order-filters" role="search" (submit)="$event.preventDefault(); filter(term.value, status.value, method.value, payment.value)">
+  <input #term type="search" aria-label="Mã đơn hoặc số điện thoại" placeholder="Tìm mã đơn hoặc số điện thoại…" maxlength="100" />
+  <select #status aria-label="Trạng thái đơn" (change)="filter(term.value, status.value, method.value, payment.value)">
+    <option value="">Mọi trạng thái đơn</option>
+    @for (value of states; track value) { <option [value]="value">{{ orderLabels[value] }}</option> }
+  </select>
+  <select #method aria-label="Phương thức thanh toán" (change)="filter(term.value, status.value, method.value, payment.value)">
+    <option value="">Mọi phương thức</option><option value="COD">COD</option><option value="VNPay">VNPay</option>
+  </select>
+  <select #payment aria-label="Trạng thái thanh toán" (change)="filter(term.value, status.value, method.value, payment.value)">
+    <option value="">Mọi trạng thái thanh toán</option>
+    @for (value of payments; track value) { <option [value]="value">{{ paymentLabels[value] }}</option> }
+  </select>
+  <button class="button button-outline" type="submit">Tìm kiếm</button>
+</form>
+<section class="management-table">
+  <header class="management-table-header"><h2>Danh sách đơn hàng</h2></header>
+  @let rows = list();
+  @if (rows.kind === 'loading') { <p class="table-message" role="status">Đang tải đơn hàng…</p> }
+  @if (rows.kind === 'error') {
+    <p class="table-message error" role="alert">Chưa tải được đơn hàng. Hãy thử tìm kiếm lại.</p>
+  }
+  @if (rows.kind === 'ready') {
+    <div class="table-scroll"><table>
+      <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày đặt</th><th>Tổng tiền</th><th>Phương thức</th><th>Thanh toán</th><th>Trạng thái</th><th>Hành động</th></tr></thead>
+      <tbody>
+        @for (row of rows.value.items; track row.id) {
+          <tr>
+            <td><strong>{{ row.orderCode }}</strong></td>
+            <td>{{ row.receiverName }}@if (row.receiverPhone) { <p class="muted">{{ row.receiverPhone }}</p> }</td>
+            <td class="nowrap">{{ row.createdAt | date:'dd/MM/yyyy · HH:mm':'+0700' }}</td>
+            <td><strong class="table-price">{{ formatVnd(row.totalAmount) }}</strong></td>
+            <td><span class="management-badge">{{ row.paymentMethod }}</span></td>
+            <td>{{ paymentLabels[row.paymentStatus] }}</td>
+            <td><span class="management-badge" [attr.data-status]="row.orderStatus">{{ orderLabels[row.orderStatus] }}</span></td>
+            <td><a class="icon-action" [routerLink]="['/admin/orders', row.id]" [attr.aria-label]="'Xem đơn ' + row.orderCode" title="Xem chi tiết">
+              <lucide-icon [img]="viewIcon" [size]="16" aria-hidden="true" />
+            </a></td>
+          </tr>
+        } @empty { <tr><td colspan="8">Không có đơn hàng phù hợp.</td></tr> }
+      </tbody>
+    </table></div>
+    @if (rows.value.page > 1 || rows.value.hasMore) {
+      <nav class="actions pagination" aria-label="Phân trang đơn hàng">
+        <button class="button button-outline" [disabled]="rows.value.page === 1" (click)="page(rows.value.page - 1)">Trước</button>
+        <span>Trang {{ rows.value.page }}</span>
+        <button class="button button-outline" [disabled]="!rows.value.hasMore" (click)="page(rows.value.page + 1)">Sau</button>
+      </nav>
     }
-  </section>
-  <section class="panel fields">
-    @let view = detail();
-    @if (view.kind === 'none') { <p class="muted">Chọn mã đơn để xem chi tiết.</p> }
-    @if (view.kind === 'loading') { <p role="status">Đang tải chi tiết…</p> }
-    @if (view.kind === 'error') { <button class="button button-outline" (click)="reloadDetail()">Tải lại chi tiết</button> }
-    @if (view.kind === 'ready') {
-      @let order = view.value.order;
-      <h2>{{ order.orderCode }}</h2>
-      <p>{{ orderLabels[order.orderStatus] }} · {{ paymentLabels[order.paymentStatus] }}</p>
-      <dl class="shipping-data">
-        <dt>Người nhận</dt><dd>{{ view.value.receiverName }} · {{ view.value.receiverPhone }}</dd>
-        <dt>Địa chỉ</dt><dd>{{ view.value.shippingAddress }}</dd>
-        @if (view.value.orderNote) { <dt>Ghi chú</dt><dd>{{ view.value.orderNote }}</dd> }
-        <dt>Shipper</dt><dd>{{ view.value.shipperName ?? 'Chưa gán' }}</dd>
-      </dl>
-      <ul class="line-items">
-        @for (item of order.items; track item.productId) {
-          <li>{{ item.productNameSnapshot }} × {{ item.quantity }} · {{ formatVnd(item.unitPriceAtPurchase * item.quantity) }}</li>
-        }
-      </ul>
-      @if (order.orderStatus === 'Confirmed') {
-        <label for="order-shipper">Phân công shipper</label>
-        <select id="order-shipper" [formControl]="shipper">
-          <option [ngValue]="null">Chọn shipper</option>
-          @let options = shipperOptions();
-          @if (options.kind === 'ready') {
-            @for (option of options.value; track option.id) { <option [ngValue]="option.id">{{ option.fullName }}</option> }
-          }
-        </select>
-        @if (shipperOptions().kind === 'error') { <p class="error">Chưa tải được danh sách shipper.</p> }
-        <button class="button button-primary" [disabled]="busy() || shipper.value === null || shipper.value === view.value.shipperId" (click)="assign(order.id)">Lưu phân công</button>
-      }
-      <div class="actions">
-        @if (order.orderStatus === 'Pending' && order.paymentMethod === 'COD') {
-          <button class="button button-primary" [disabled]="busy()" (click)="transition(order, 'confirm')">Duyệt COD</button>
-        }
-        @if (order.orderStatus === 'Pending' || order.orderStatus === 'Confirmed') {
-          @if (confirmCancel() === order.id) {
-            @if (order.paymentMethod === 'VNPay' && order.paymentStatus === 'Paid') {
-              <p class="error">Đơn đã thanh toán. Cần hoàn tiền thủ công sau khi hủy.</p>
-            }
-            <button class="button button-outline danger" [disabled]="busy()" (click)="transition(order, 'cancel')">Xác nhận hủy đơn</button>
-            <button class="text-action" (click)="confirmCancel.set(null)">Giữ đơn</button>
-          } @else {
-            <button class="button button-outline danger" [disabled]="busy()" (click)="confirmCancel.set(order.id)">Hủy đơn</button>
-          }
-        }
-        @if (order.orderStatus === 'Delivered') {
-          <button class="button button-primary" [disabled]="busy()" (click)="transition(order, 'complete')">Hoàn tất đơn</button>
-        }
-      </div>
-      @if (view.value.proofs.length) {
-        <h3>Ảnh xác nhận giao hàng</h3>
-        <div class="actions">
-          @for (proof of view.value.proofs; track proof.id; let i = $index) {
-            <button class="button button-outline" [disabled]="loadingProof()" (click)="openProof(order.id, proof.id)">Xem ảnh {{ i + 1 }}</button>
-          }
-        </div>
-        @if (preview(); as url) {
-          @if (previewFailed()) { <p class="error">Ảnh không tải được. Chọn lại ảnh để lấy link mới.</p> }
-          @else { <img class="proof" [src]="url" alt="Ảnh xác nhận giao hàng" referrerpolicy="no-referrer" (error)="previewFailed.set(true)" /> }
-        }
-      }
-    }
-  </section>
-</div>
+  }
+</section>

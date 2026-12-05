@@ -1,80 +1,90 @@
+import { DatePipe, DecimalPipe, registerLocaleData } from '@angular/common';
+import localeVi from '@angular/common/locales/vi';
 import { Component, effect, ElementRef, inject, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { BarController, BarElement, CategoryScale, Chart, LinearScale, Tooltip } from 'chart.js';
-import { merge, startWith, Subject, switchMap } from 'rxjs';
-import { orderLabels } from '../../core/services/orders';
+import { ArcElement, CategoryScale, Chart, DoughnutController, Filler, LinearScale, LineController, LineElement, PointElement, Tooltip } from 'chart.js';
+import { BehaviorSubject, merge, startWith, Subject, switchMap } from 'rxjs';
+import { orderLabels, paymentLabels } from '../../core/services/orders';
 import { formatVnd } from '../../shared/format-vnd';
+import { loadState } from '../../shared/load-state';
 import { AdminApi } from './admin-api';
 import { AdminLive } from './admin-live';
-import { loadState } from '../../shared/load-state';
 
-Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip);
+Chart.register(ArcElement, CategoryScale, DoughnutController, Filler, LinearScale, LineController, LineElement, PointElement, Tooltip);
+registerLocaleData(localeVi);
 
 @Component({
   selector: 'app-admin-dashboard',
-  imports: [RouterLink],
-  styleUrl: './admin.scss',
-  template: `
-    <div class="toolbar"><h1>Tổng quan</h1><button class="button button-outline" (click)="refresh.next()">Tải lại</button></div>
-    @let view = state();
-    @if (view.kind === 'loading') { <p class="muted" role="status">Đang tải tổng quan…</p> }
-    @if (view.kind === 'error') { <p class="error" role="alert">Chưa tải được dữ liệu tổng quan.</p> }
-    @if (view.kind === 'ready') {
-      <dl class="kpis">
-        <div class="panel"><dt>Doanh thu 30 ngày</dt><dd>{{ formatVnd(view.value.revenue) }}</dd></div>
-        <div class="panel"><dt>Đơn tạo trong 30 ngày</dt><dd>{{ view.value.orders }}</dd></div>
-        <div class="panel"><dt>Đơn chờ xác nhận</dt><dd>{{ view.value.pending }}</dd></div>
-        <div class="panel"><dt>Sản phẩm đang bán</dt><dd>{{ view.value.activeProducts }}</dd></div>
-      </dl>
-      <section class="panel">
-        <h2>Doanh thu theo ngày</h2>
-        <p class="muted">Tổng tiền của đơn đã thanh toán, theo ngày đặt (UTC).</p>
-        <div class="chart"><canvas #revenueChart role="img" aria-label="Biểu đồ doanh thu 30 ngày"></canvas></div>
-      </section>
-      <section class="panel">
-        <div class="toolbar"><h2>Đơn mới nhất</h2><a class="text-action" routerLink="/admin/orders">Xem tất cả</a></div>
-        <div class="table-scroll"><table>
-          <thead><tr><th>Mã đơn</th><th>Phương thức</th><th>Trạng thái</th><th>Tổng tiền</th></tr></thead>
-          <tbody>
-            @for (order of view.value.recentOrders; track order.id) {
-              <tr><td><a class="text-action" routerLink="/admin/orders" [queryParams]="{ id: order.id }">{{ order.orderCode }}</a></td>
-                <td>{{ order.paymentMethod }}</td><td>{{ orderLabels[order.orderStatus] }}</td><td>{{ formatVnd(order.totalAmount) }}</td></tr>
-            } @empty { <tr><td colspan="4">Chưa có đơn hàng.</td></tr> }
-          </tbody>
-        </table></div>
-      </section>
-    }
-  `,
+  imports: [DatePipe, DecimalPipe, RouterLink],
+  styleUrl: './dashboard.scss',
+  templateUrl: './dashboard.html',
 })
 export class AdminDashboardPage {
   private readonly api = inject(AdminApi);
   private readonly live = inject(AdminLive);
-  private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('revenueChart');
+  private readonly revenueCanvas = viewChild<ElementRef<HTMLCanvasElement>>('revenueChart');
+  private readonly salesCanvas = viewChild<ElementRef<HTMLCanvasElement>>('salesChart');
+  protected readonly colors = ['#2d5944', '#73966c', '#a1b794', '#d0a370', '#c7d2c0'];
   protected readonly refresh = new Subject<void>();
   protected readonly formatVnd = formatVnd;
   protected readonly orderLabels = orderLabels;
-  protected readonly state = toSignal(merge(this.refresh, this.live.events).pipe(
-    startWith(undefined),
-    switchMap(() => loadState(this.api.dashboard())),
+  protected readonly paymentLabels = paymentLabels;
+  private readonly year = new BehaviorSubject<number | undefined>(undefined);
+  protected readonly state = toSignal(this.year.pipe(
+    switchMap(year => merge(this.refresh, this.live.events).pipe(
+      startWith(undefined),
+      switchMap(() => loadState(this.api.dashboard(year))),
+    )),
   ), { initialValue: { kind: 'loading' } as const });
+
+  protected selectYear(value: string): void {
+    this.year.next(Number(value));
+  }
+
+  protected units(products: { quantity: number }[]): number {
+    return products.reduce((total, product) => total + product.quantity, 0);
+  }
 
   constructor() {
     effect((onCleanup) => {
       const view = this.state();
-      const context = this.canvas()?.nativeElement.getContext('2d');
-      if (view.kind !== 'ready' || !context) return;
+      const canvas = this.revenueCanvas()?.nativeElement;
+      if (view.kind !== 'ready' || !view.value.monthlyRevenue || !canvas) return;
+      const context = canvas.getContext('2d');
+      if (!context) return;
       const chart = new Chart(context, {
-        type: 'bar',
+        type: 'line',
         data: {
-          labels: view.value.dailyRevenue.map(({ date }) => date.slice(5, 10).split('-').reverse().join('/')),
-          datasets: [{ label: 'Doanh thu', data: view.value.dailyRevenue.map(({ total }) => total), backgroundColor: '#a03916', borderRadius: 3 }],
+          labels: view.value.monthlyRevenue.map(({ month }) => `Th ${month}`),
+          datasets: [{
+            label: 'Doanh thu', data: view.value.monthlyRevenue.map(({ total }) => total),
+            borderColor: '#4c7755', backgroundColor: '#4c775521', fill: true,
+            borderWidth: 2, tension: 0.32, pointRadius: 3, pointBackgroundColor: '#fff',
+          }],
         },
         options: {
           responsive: true, maintainAspectRatio: false,
-          plugins: { tooltip: { callbacks: { label: (item) => formatVnd(item.parsed.y ?? 0) } } },
-          scales: { y: { beginAtZero: true }, x: { ticks: { maxTicksLimit: 10 } } },
+          plugins: { tooltip: { callbacks: { label: item => formatVnd(item.parsed.y ?? 0) } } },
+          scales: { y: { beginAtZero: true, ticks: { callback: value => formatVnd(Number(value)) } }, x: { grid: { display: false } } },
         },
+      });
+      onCleanup(() => chart.destroy());
+    });
+
+    effect((onCleanup) => {
+      const view = this.state();
+      const canvas = this.salesCanvas()?.nativeElement;
+      if (view.kind !== 'ready' || !view.value.bestSellingProducts?.length || !canvas) return;
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      const chart = new Chart(context, {
+        type: 'doughnut',
+        data: {
+          labels: view.value.bestSellingProducts.map(product => product.name),
+          datasets: [{ data: view.value.bestSellingProducts.map(product => product.quantity), backgroundColor: this.colors, borderWidth: 0 }],
+        },
+        options: { cutout: '69%', responsive: true, maintainAspectRatio: false },
       });
       onCleanup(() => chart.destroy());
     });

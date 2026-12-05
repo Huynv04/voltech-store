@@ -14,11 +14,14 @@ namespace VoltechStore.Api.Controllers;
 public sealed class AdminController(AdminReadService admin, DeliveryProofService proofs) : ControllerBase
 {
     [HttpGet("dashboard")]
-    public Task<AdminDashboard> Dashboard(CancellationToken ct) => admin.DashboardAsync(ct);
+    public Task<AdminDashboard> Dashboard([FromQuery, Range(1, 9998)] int? year, CancellationToken ct)
+        => admin.DashboardAsync(ct, year);
 
     [HttpGet("orders")]
     public Task<AdminOrderPage> Orders(CancellationToken ct, [FromQuery] OrderStatus? status,
-        [FromQuery, Range(1, 100_000)] int page = 1) => admin.ListAsync(page, status, ct);
+        [FromQuery, Range(1, 100_000)] int page = 1, [FromQuery, StringLength(100)] string? search = null,
+        [FromQuery] PaymentMethod? paymentMethod = null, [FromQuery] PaymentStatus? paymentStatus = null)
+        => admin.ListAsync(page, status, ct, search, paymentMethod, paymentStatus);
 
     [HttpGet("orders/{id:int}")]
     public Task<AdminOrderDetail> Detail(int id, CancellationToken ct) => admin.GetAsync(id, ct);

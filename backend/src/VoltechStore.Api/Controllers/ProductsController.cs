@@ -56,6 +56,13 @@ public sealed class ProductsController(
         return Ok(await products.UpdateAsync(id, request, ct));
     }
 
+    [HttpPatch("{id:int}/visibility")]
+    public async Task<IActionResult> SetVisibility(int id, ProductVisibilityRequest request, CancellationToken ct)
+    {
+        await products.SetVisibilityAsync(id, request.IsActive!.Value, ct);
+        return NoContent();
+    }
+
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {

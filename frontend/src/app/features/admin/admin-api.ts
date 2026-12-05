@@ -6,6 +6,7 @@ import { Order } from '../../core/services/orders';
 
 export interface AdminOrderRow extends Omit<Order, 'items' | 'expiresAt'> {
   receiverName: string;
+  receiverPhone?: string;
   shipperId: number | null;
 }
 export interface AdminOrderDetail {
@@ -16,6 +17,10 @@ export interface AdminOrderDetail {
 export interface AdminDashboard {
   revenue: number; orders: number; pending: number; activeProducts: number;
   dailyRevenue: { date: string; total: number }[]; recentOrders: AdminOrderRow[];
+  totalRevenue?: number; ordersThisMonth?: number; lowStockProducts?: number; revenueYear?: number;
+  monthlyRevenue?: { month: number; total: number }[];
+  revenueYears?: number[];
+  bestSellingProducts?: { name: string; quantity: number }[];
 }
 export interface ProductInput {
   name: string; sku: string; categoryId: number; price: number;
@@ -29,10 +34,15 @@ export class AdminApi {
   private readonly http = inject(HttpClient);
   private readonly api = environment.apiBaseUrl;
 
-  dashboard() { return this.http.get<AdminDashboard>(`${this.api}/admin/dashboard`); }
-  orders(page: number, status: string) {
+  dashboard(year?: number) {
+    return this.http.get<AdminDashboard>(`${this.api}/admin/dashboard`, {
+      params: year === undefined ? {} : { year },
+    });
+  }
+  orders(page: number, status: string, search: string, paymentMethod: string, paymentStatus: string) {
     return this.http.get<{ items: AdminOrderRow[]; page: number; hasMore: boolean }>(`${this.api}/admin/orders`,
-      { params: status ? { page, status } : { page } });
+      { params: { page, ...(status && { status }), ...(search && { search }),
+        ...(paymentMethod && { paymentMethod }), ...(paymentStatus && { paymentStatus }) } });
   }
   order(id: number) { return this.http.get<AdminOrderDetail>(`${this.api}/admin/orders/${id}`); }
   shippers() { return this.http.get<{ id: number; fullName: string }[]>(`${this.api}/admin/shippers`); }
@@ -47,15 +57,20 @@ export class AdminApi {
   }
 
   categories() { return this.http.get<Category[]>(`${this.api}/categories`); }
+  category(id: number) { return this.http.get<Category>(`${this.api}/categories/${id}`); }
   saveCategory(id: number | null, body: { name: string; description: string }) {
     const url = `${this.api}/categories`;
     return id === null ? this.http.post<Category>(url, body) : this.http.put<Category>(`${url}/${id}`, body);
   }
   deleteCategory(id: number) { return this.http.delete<void>(`${this.api}/categories/${id}`); }
 
-  products(page: number, term: string) {
+  products(page: number, term: string, category: string, stock: string) {
+    const stockFilter: Record<string, boolean | number> = {};
+    if (stock) stockFilter['inStock'] = stock !== 'out';
+    if (stock === 'low') stockFilter['maxStock'] = 5;
     return this.http.get<AdminProductPage>(`${this.api}/products/admin`,
-      { params: { page, pageSize: 12, searchTerm: term, sort: 'newest' } });
+      { params: { page, pageSize: 12, searchTerm: term, sort: 'newest', ...stockFilter,
+        ...(category && { categoryId: category }) } });
   }
   product(id: number) { return this.http.get<AdminProduct>(`${this.api}/products/admin/${id}`); }
   saveProduct(id: number | null, body: ProductInput) {
@@ -63,6 +78,9 @@ export class AdminApi {
     return id === null ? this.http.post<AdminProduct>(url, body) : this.http.put<AdminProduct>(`${url}/${id}`, body);
   }
   deleteProduct(id: number) { return this.http.delete<void>(`${this.api}/products/${id}`); }
+  setProductVisibility(id: number, isActive: boolean) {
+    return this.http.patch<void>(`${this.api}/products/${id}/visibility`, { isActive });
+  }
   uploadImage(id: number, file: File) {
     const data = new FormData();
     data.append('file', file);

@@ -1,0 +1,42 @@
+<div class="management-heading">
+  <div><h1>Quản lý danh mục</h1><p>Tổ chức sản phẩm theo nhóm trên cửa hàng.</p></div>
+  <a class="button button-primary" routerLink="/admin/categories/new">＋ Thêm danh mục</a>
+</div>
+@if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+<section class="management-table">
+  @let view = state();
+  <header class="management-table-header"><h2>Tất cả danh mục</h2>
+    @if (view.kind === 'ready') { <span class="management-badge">{{ view.value.length }} danh mục</span> }
+  </header>
+  @if (view.kind === 'loading') { <p class="table-message" role="status">Đang tải danh mục…</p> }
+  @if (view.kind === 'error') { <button class="button button-outline" (click)="refresh.next()">Tải lại danh mục</button> }
+  @if (view.kind === 'ready') {
+    <div class="table-scroll"><table>
+      <thead><tr><th>ID</th><th>Biểu tượng</th><th>Tên danh mục</th><th>Mô tả</th><th>Số lượng SP</th><th>Hành động</th></tr></thead>
+      <tbody>
+        @for (category of view.value; track category.id) {
+          <tr>
+            <td class="muted">#{{ category.id }}</td>
+            <td><span class="table-thumb placeholder"><lucide-icon [img]="categoryIcon" [size]="19" aria-hidden="true" /></span></td>
+            <td><strong>{{ category.name }}</strong></td>
+            <td class="muted">{{ category.description || '—' }}</td>
+            <td><span class="management-badge">{{ category.productCount ?? '—' }}</span></td>
+            <td><div class="actions row-actions">
+              @if (removeId() === category.id) {
+                <button class="icon-action" [disabled]="busy()" (click)="remove(category.id)">Xác nhận xóa</button>
+                <button class="icon-action" [disabled]="busy()" (click)="removeId.set(null)">Giữ lại</button>
+              } @else {
+                <a class="icon-action" [routerLink]="['/admin/categories', category.id, 'edit']" [attr.aria-label]="'Chỉnh sửa ' + category.name" title="Chỉnh sửa">
+                  <lucide-icon [img]="editIcon" [size]="16" aria-hidden="true" />
+                </a>
+                <button class="icon-action" [disabled]="busy()" [attr.aria-label]="'Xóa ' + category.name" title="Xóa" (click)="removeId.set(category.id)">
+                  <lucide-icon [img]="deleteIcon" [size]="16" aria-hidden="true" />
+                </button>
+              }
+            </div></td>
+          </tr>
+        } @empty { <tr><td colspan="6">Chưa có danh mục.</td></tr> }
+      </tbody>
+    </table></div>
+  }
+</section>

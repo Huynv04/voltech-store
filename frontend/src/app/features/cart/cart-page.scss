@@ -19,7 +19,7 @@ header { display: flex; flex-wrap: wrap; align-items: center; justify-content: s
   place-items: center;
   overflow: hidden;
   border-radius: .5rem;
-  background: #f0eae3;
+  background: var(--green-light);
   color: var(--ink-muted);
   font-size: .68rem;
   text-align: center;

@@ -5,11 +5,11 @@ h2 { font-size: 1.1rem; font-weight: 750; }
 .panel, .feedback { padding: clamp(.85rem, 2vw, 1.25rem); border: 1px solid var(--border); border-radius: .8rem; background: var(--surface); }
 .fields, .avatar-panel { display: grid; gap: .55rem; min-width: 0; }
 .fields label, .avatar-panel label { font-weight: 680; }
-.fields input { min-width: 0; width: 100%; min-height: 2.7rem; padding: .5rem .7rem; border: 1px solid #bfb4aa; border-radius: .5rem; background: var(--surface); }
+.fields input { min-width: 0; width: 100%; min-height: 2.7rem; padding: .5rem .7rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--surface); }
 .fields input[readonly] { background: var(--canvas); color: var(--ink-muted); }
 .avatar-panel input { max-width: 100%; }
 .avatar { width: 5.5rem; height: 5.5rem; object-fit: cover; border-radius: 50%; margin-block: .45rem; }
-.fallback { display: grid; place-items: center; background: #f4e4da; color: var(--accent); font-size: 1.4rem; font-weight: 750; }
+.fallback { display: grid; place-items: center; background: var(--green-light); color: var(--accent); font-size: 1.4rem; font-weight: 750; }
 .feedback { margin-bottom: .75rem; }
 .error { color: var(--error); }
 .success { color: #356446; }

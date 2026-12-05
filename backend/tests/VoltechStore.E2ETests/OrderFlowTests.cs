@@ -33,6 +33,25 @@ public sealed class OrderFlowTests(OrderFixture factory) : IClassFixture<OrderFi
         var completed = await ReadOrderAsync(client, order.Id, customer);
         Assert.Equal("Completed", completed.OrderStatus);
         Assert.Equal("Paid", completed.PaymentStatus);
+        var dashboard = await SendAsync(client, HttpMethod.Get, "api/admin/dashboard", HttpStatusCode.OK, admin);
+        Assert.True(dashboard.GetProperty("totalRevenue").GetDecimal() >= paid.TotalAmount);
+        Assert.Equal(12, dashboard.GetProperty("monthlyRevenue").GetArrayLength());
+        Assert.InRange(dashboard.GetProperty("bestSellingProducts").GetArrayLength(), 1, 5);
+        var year = dashboard.GetProperty("revenueYear").GetInt32();
+        var historical = await SendAsync(client, HttpMethod.Get, $"api/admin/dashboard?year={year - 2}",
+            HttpStatusCode.OK, admin);
+        Assert.Equal(year - 2, historical.GetProperty("revenueYear").GetInt32());
+        Assert.Equal(12, historical.GetProperty("monthlyRevenue").GetArrayLength());
+        Assert.Contains(historical.GetProperty("revenueYears").EnumerateArray(), entry => entry.GetInt32() == year);
+        var matching = await SendAsync(client, HttpMethod.Get,
+            $"api/admin/orders?search={order.OrderCode}&status=Completed&paymentMethod=VNPay&paymentStatus=Paid",
+            HttpStatusCode.OK, admin);
+        Assert.Equal(order.Id, Assert.Single(matching.GetProperty("items").EnumerateArray()).GetProperty("id").GetInt32());
+        await SendAsync(client, HttpMethod.Patch, $"api/products/{product}/visibility",
+            HttpStatusCode.NoContent, admin, new { isActive = false });
+        var hidden = await SendAsync(client, HttpMethod.Get, $"api/products/admin/{product}", HttpStatusCode.OK, admin);
+        Assert.False(hidden.GetProperty("isActive").GetBoolean());
+        Assert.Equal(150_000, hidden.GetProperty("price").GetDecimal());
     }
 
     [Fact]
@@ -91,6 +110,34 @@ public sealed class OrderFlowTests(OrderFixture factory) : IClassFixture<OrderFi
         while ((await ReadOrderAsync(client, order.Id, customer)).OrderStatus != "Cancelled")
             await Task.Delay(TimeSpan.FromSeconds(1), timeout.Token);
         Assert.Equal(3, await ReadStockAsync(client, product));
+    }
+
+    [Fact]
+    public async Task AdminLowStockFilterIncludesOnlyOneThroughFive()
+    {
+        using var client = OpenClient();
+        var admin = (await SignInAsync(client, "admin@volttech.vn", "Admin@123")).GetProperty("accessToken").GetString()!;
+        var categories = await SendAsync(client, HttpMethod.Get, "api/categories", HttpStatusCode.OK);
+        var categoryId = categories.EnumerateArray().First().GetProperty("id").GetInt32();
+        var term = Guid.NewGuid().ToString("N");
+
+        foreach (var stock in new[] { 0, 1, 5, 6, 200 })
+        {
+            await SendAsync(client, HttpMethod.Post, "api/products", HttpStatusCode.Created, admin, new
+            {
+                categoryId, name = $"Stock test {term} {stock}", sku = $"STOCK-{term.ToUpperInvariant()}-{stock}",
+                price = 100_000, stockQuantity = stock, isActive = true
+            });
+        }
+
+        var result = await SendAsync(client, HttpMethod.Get,
+            $"api/products/admin?categoryId={categoryId}&searchTerm={term}&inStock=true&maxStock=5",
+            HttpStatusCode.OK, admin);
+        var quantities = result.GetProperty("items").EnumerateArray()
+            .Select(product => product.GetProperty("stockQuantity").GetInt32()).Order().ToArray();
+
+        Assert.Equal(2, result.GetProperty("totalCount").GetInt32());
+        Assert.Equal(new[] { 1, 5 }, quantities);
     }
 
     private HttpClient OpenClient() => factory.CreateClient(new() { BaseAddress = new("https://localhost/") });
@@ -187,6 +234,6 @@ public sealed class OrderFlowTests(OrderFixture factory) : IClassFixture<OrderFi
         var result = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == expected,
             $"{method} {path.Split('?')[0]} expected {(int)expected}, got {(int)response.StatusCode}: {result}");
-        return JsonSerializer.Deserialize<JsonElement>(result);
+        return response.StatusCode == HttpStatusCode.NoContent ? default : JsonSerializer.Deserialize<JsonElement>(result);
     }
 }
