@@ -17,8 +17,7 @@
 .chart-card, .orders-card .card-heading { padding: 1rem; }
 .card-heading h2 { font-size: 1rem; font-weight: 750; }
 .year, .order-action { border: 1px solid #dfe8dc; border-radius: .45rem; padding: .3rem .55rem; white-space: nowrap; font-size: .75rem; }
-.year { display: inline-flex; align-items: center; gap: .3rem; }
-.year select { background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.year { background: #fff; color: inherit; cursor: pointer; }
 .line-chart { height: 15rem; margin-top: 1rem; }
 .donut { position: relative; width: 10rem; max-width: 100%; aspect-ratio: 1; margin: .8rem auto; }
 .donut div { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; pointer-events: none; }

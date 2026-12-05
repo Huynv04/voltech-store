@@ -3,19 +3,12 @@
   <a class="button button-primary" routerLink="/admin/products/new">＋ Thêm sản phẩm</a>
 </div>
 @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-<form class="management-filters" role="search" (submit)="$event.preventDefault(); filter(term.value, category.value, stock.value)">
+<form class="management-filters" role="search" (submit)="$event.preventDefault(); filter(term.value, category(), stock())">
   <input #term type="search" aria-label="Tên hoặc SKU" placeholder="Tìm tên sản phẩm hoặc SKU…" maxlength="100" [disabled]="busy()" />
-  <select #category aria-label="Danh mục" [disabled]="busy()" (change)="filter(term.value, category.value, stock.value)">
-    <option value="">Tất cả danh mục</option>
-    @let groups = categories();
-    @if (groups.kind === 'ready') {
-      @for (group of groups.value; track group.id) { <option [value]="group.id">{{ group.name }}</option> }
-    }
-  </select>
-  <select #stock aria-label="Tồn kho" [disabled]="busy()" (change)="filter(term.value, category.value, stock.value)">
-    <option value="">Mọi mức tồn kho</option><option value="available">Còn hàng</option>
-    <option value="low">Sắp hết (1–5)</option><option value="out">Hết hàng</option>
-  </select>
+  <app-admin-filter id="product-category-filter" label="Danh mục" [options]="categoryOptions()"
+    [value]="category()" [disabled]="busy()" (picked)="filter(term.value, $event, stock())" />
+  <app-admin-filter id="product-stock-filter" label="Tồn kho" [options]="stockOptions"
+    [value]="stock()" [disabled]="busy()" (picked)="filter(term.value, category(), $event)" />
   <button class="button button-outline" type="submit" [disabled]="busy()">Tìm kiếm</button>
 </form>
 <section class="management-table">

@@ -30,14 +30,9 @@
       <header class="card-heading">
         <div><h2>Doanh thu theo tháng</h2><p>Tổng tiền các đơn đã thanh toán</p></div>
         @if (data.revenueYear; as selectedYear) {
-          <label class="year">
-            Năm
-            <select #yearSelect aria-label="Năm doanh thu" (change)="selectYear(yearSelect.value)">
-              @for (year of data.revenueYears ?? [selectedYear]; track year) {
-                <option [value]="year" [selected]="year === selectedYear">{{ year }}</option>
-              }
-            </select>
-          </label>
+          <app-admin-filter id="revenue-year-filter" label="Năm doanh thu"
+            [options]="yearOptions(data.revenueYears ?? [selectedYear])" [value]="selectedYear.toString()"
+            (picked)="selectYear($event)" />
         }
       </header>
       @if (data.monthlyRevenue?.length) {

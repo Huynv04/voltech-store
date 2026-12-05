@@ -1,3 +1,4 @@
+import { AdminFilterInput, FilterOption } from './filter-input';
 import { DatePipe, DecimalPipe, registerLocaleData } from '@angular/common';
 import localeVi from '@angular/common/locales/vi';
 import { Component, effect, ElementRef, inject, viewChild } from '@angular/core';
@@ -16,7 +17,7 @@ registerLocaleData(localeVi);
 
 @Component({
   selector: 'app-admin-dashboard',
-  imports: [DatePipe, DecimalPipe, RouterLink],
+  imports: [AdminFilterInput, DatePipe, DecimalPipe, RouterLink],
   styleUrl: './dashboard.scss',
   templateUrl: './dashboard.html',
 })
@@ -37,6 +38,10 @@ export class AdminDashboardPage {
       switchMap(() => loadState(this.api.dashboard(year))),
     )),
   ), { initialValue: { kind: 'loading' } as const });
+
+  protected yearOptions(years: number[]): FilterOption[] {
+    return years.map(year => ({ value: String(year), label: `Năm ${year}` }));
+  }
 
   protected selectYear(value: string): void {
     this.year.next(Number(value));

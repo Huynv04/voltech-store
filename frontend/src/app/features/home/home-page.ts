@@ -32,7 +32,7 @@ export class HomePage {
 
   protected readonly categories = toSignal(
     toObservable(this.categoryAttempt).pipe(
-      switchMap(() => load(this.catalog.getCategories().pipe(map((items) => items.slice(0, 6))))),
+      switchMap(() => load(this.catalog.getCategories())),
     ),
     { initialValue: { status: 'loading' } as const },
   );
@@ -47,6 +47,16 @@ export class HomePage {
   protected selectCategory(categoryId: number | null): void {
     if (categoryId === this.selectedCategory()) return;
     this.productRequest.set({ categoryId });
+  }
+
+  protected categoryImagePosition(slug: string): string {
+    if (slug.startsWith('laptop') || slug.includes('may-tinh')) return '0%';
+    if (slug.includes('tai-nghe') || slug.includes('am-thanh')) return '50%';
+    return '100%';
+  }
+
+  protected scrollCategories(track: HTMLElement, direction: number): void {
+    track.scrollBy({ left: direction * track.clientWidth * 0.75 });
   }
 
   protected retryCategories(): void {

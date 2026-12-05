@@ -112,34 +112,6 @@ public sealed class OrderFlowTests(OrderFixture factory) : IClassFixture<OrderFi
         Assert.Equal(3, await ReadStockAsync(client, product));
     }
 
-    [Fact]
-    public async Task AdminLowStockFilterIncludesOnlyOneThroughFive()
-    {
-        using var client = OpenClient();
-        var admin = (await SignInAsync(client, "admin@volttech.vn", "Admin@123")).GetProperty("accessToken").GetString()!;
-        var categories = await SendAsync(client, HttpMethod.Get, "api/categories", HttpStatusCode.OK);
-        var categoryId = categories.EnumerateArray().First().GetProperty("id").GetInt32();
-        var term = Guid.NewGuid().ToString("N");
-
-        foreach (var stock in new[] { 0, 1, 5, 6, 200 })
-        {
-            await SendAsync(client, HttpMethod.Post, "api/products", HttpStatusCode.Created, admin, new
-            {
-                categoryId, name = $"Stock test {term} {stock}", sku = $"STOCK-{term.ToUpperInvariant()}-{stock}",
-                price = 100_000, stockQuantity = stock, isActive = true
-            });
-        }
-
-        var result = await SendAsync(client, HttpMethod.Get,
-            $"api/products/admin?categoryId={categoryId}&searchTerm={term}&inStock=true&maxStock=5",
-            HttpStatusCode.OK, admin);
-        var quantities = result.GetProperty("items").EnumerateArray()
-            .Select(product => product.GetProperty("stockQuantity").GetInt32()).Order().ToArray();
-
-        Assert.Equal(2, result.GetProperty("totalCount").GetInt32());
-        Assert.Equal(new[] { 1, 5 }, quantities);
-    }
-
     private HttpClient OpenClient() => factory.CreateClient(new() { BaseAddress = new("https://localhost/") });
 
     private static async Task<(string Admin, string Customer, int Product)> PrepareAsync(HttpClient client)

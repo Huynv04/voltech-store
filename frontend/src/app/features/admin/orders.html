@@ -1,17 +1,11 @@
 <div class="management-heading"><div><h1>Quản lý đơn hàng</h1><p>Theo dõi thanh toán và trạng thái giao hàng.</p></div></div>
-<form class="management-filters order-filters" role="search" (submit)="$event.preventDefault(); filter(term.value, status.value, method.value, payment.value)">
+<form class="management-filters order-filters" role="search" (submit)="$event.preventDefault(); filter(term.value)">
   <input #term type="search" aria-label="Mã đơn hoặc số điện thoại" placeholder="Tìm mã đơn hoặc số điện thoại…" maxlength="100" />
-  <select #status aria-label="Trạng thái đơn" (change)="filter(term.value, status.value, method.value, payment.value)">
-    <option value="">Mọi trạng thái đơn</option>
-    @for (value of states; track value) { <option [value]="value">{{ orderLabels[value] }}</option> }
-  </select>
-  <select #method aria-label="Phương thức thanh toán" (change)="filter(term.value, status.value, method.value, payment.value)">
-    <option value="">Mọi phương thức</option><option value="COD">COD</option><option value="VNPay">VNPay</option>
-  </select>
-  <select #payment aria-label="Trạng thái thanh toán" (change)="filter(term.value, status.value, method.value, payment.value)">
-    <option value="">Mọi trạng thái thanh toán</option>
-    @for (value of payments; track value) { <option [value]="value">{{ paymentLabels[value] }}</option> }
-  </select>
+  @for (group of filters; track group.key) {
+    <app-admin-filter [id]="'order-filter-' + group.key" [label]="group.label"
+      [options]="options(group)" [value]="selected()[group.key]"
+      (picked)="choose(group.key, $event, term.value)" />
+  }
   <button class="button button-outline" type="submit">Tìm kiếm</button>
 </form>
 <section class="management-table">

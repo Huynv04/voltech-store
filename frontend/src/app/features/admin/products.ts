@@ -1,4 +1,5 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { AdminFilterInput, FilterOption } from './filter-input';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, Pencil, Trash2 } from 'lucide-angular';
@@ -9,7 +10,7 @@ import { AdminApi, adminError, AdminProduct } from './admin-api';
 
 @Component({
   selector: 'app-admin-products',
-  imports: [RouterLink, LucideAngularModule],
+  imports: [AdminFilterInput, RouterLink, LucideAngularModule],
   templateUrl: './products.html',
   styleUrl: './admin.scss',
 })
@@ -20,6 +21,21 @@ export class AdminProductsPage {
   protected readonly products = toSignal(this.query.pipe(switchMap(({ page, term, category, stock }) =>
     loadState(this.api.products(page, term, category, stock)))), { initialValue: { kind: 'loading' } as const });
   protected readonly categories = toSignal(loadState(this.api.categories()), { initialValue: { kind: 'loading' } as const });
+  protected readonly category = signal('');
+  protected readonly stock = signal('');
+  protected readonly categoryOptions = computed<FilterOption[]>(() => {
+    const state = this.categories();
+    return [
+      { value: '', label: 'Tất cả danh mục' },
+      ...(state.kind === 'ready' ? state.value.map(item => ({ value: String(item.id), label: item.name })) : []),
+    ];
+  });
+  protected readonly stockOptions: FilterOption[] = [
+    { value: '', label: 'Mọi mức tồn kho' },
+    { value: 'available', label: 'Còn hàng' },
+    { value: 'low', label: 'Sắp hết (1–5)' },
+    { value: 'out', label: 'Hết hàng' },
+  ];
   protected readonly removing = signal<number | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
@@ -29,6 +45,8 @@ export class AdminProductsPage {
 
   protected filter(term: string, category: string, stock: string): void {
     this.removing.set(null);
+    this.category.set(category);
+    this.stock.set(stock);
     this.query.next({ page: 1, term: term.trim(), category, stock });
   }
 

@@ -9,24 +9,34 @@
   </section>
 
   <section class="catalog-section" aria-labelledby="categories-heading">
-    <h2 id="categories-heading">Danh mục nổi bật</h2>
+    <div class="section-heading">
+      <h2 id="categories-heading">Danh mục nổi bật</h2>
+      <a routerLink="/products">Tất cả danh mục <span aria-hidden="true">→</span></a>
+    </div>
     @let categoryState = categories();
     @if (categoryState.status === 'ready') {
       @if (categoryState.data.length) {
-        <ul class="category-grid">
+        <div class="category-carousel">
+          <button type="button" class="category-nav" aria-label="Cuộn danh mục sang trái"
+            aria-controls="featured-category-list" (click)="scrollCategories(categoryTrack, -1)">‹</button>
+          <ul #categoryTrack id="featured-category-list" class="category-grid">
           @for (category of categoryState.data; track category.id) {
             <li>
               <button type="button" class="category-button" aria-controls="san-pham" [attr.aria-pressed]="selectedCategory() === category.id"
                       (click)="selectCategory(category.id)">
+                <span class="category-photo" aria-hidden="true"
+                  [style.background-position-x]="categoryImagePosition(category.slug)"></span>
                 <span>
                   <strong>{{ category.name }}</strong>
                   @if (category.description) { <small>{{ category.description }}</small> }
                 </span>
-                <span class="category-arrow" aria-hidden="true">↗</span>
               </button>
             </li>
           }
-        </ul>
+          </ul>
+          <button type="button" class="category-nav" aria-label="Cuộn danh mục sang phải"
+            aria-controls="featured-category-list" (click)="scrollCategories(categoryTrack, 1)">›</button>
+        </div>
       } @else {
         <p class="notice">Chưa có danh mục.</p>
       }

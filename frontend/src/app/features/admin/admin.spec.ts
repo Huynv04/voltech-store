@@ -60,13 +60,20 @@ describe('Admin Portal', () => {
     harness.detectChanges();
     expect(harness.routeNativeElement?.querySelector('.toast')?.textContent).toContain('ORD-DEMO-007');
 
-    const years = harness.routeNativeElement!.querySelector<HTMLSelectElement>('select[aria-label="Năm doanh thu"]')!;
+    const years = harness.routeNativeElement!.querySelector<HTMLInputElement>('input[aria-label="Năm doanh thu"]')!;
+    years.dispatchEvent(new Event('focus'));
+    harness.detectChanges();
+    const yearOptions = () => [...harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('#revenue-year-filter button')];
+    expect(yearOptions().map(option => option.textContent?.trim())).toEqual(['Năm 2026', 'Năm 2025']);
     years.value = '2025';
-    years.dispatchEvent(new Event('change'));
+    years.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    expect(yearOptions().map(option => option.textContent?.trim())).toEqual(['Năm 2025']);
+    yearOptions()[0].click();
     http.expectOne('/api/admin/dashboard?year=2025').flush({ ...data, revenueYear: 2025 });
     harness.detectChanges();
-    expect(harness.routeNativeElement!.querySelector<HTMLSelectElement>('select[aria-label="Năm doanh thu"]')?.value)
-      .toBe('2025');
+    expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('input[aria-label="Năm doanh thu"]')?.value)
+      .toBe('Năm 2025');
     events.next();
     http.expectOne('/api/admin/dashboard?year=2025').flush({ ...data, revenueYear: 2025 });
   });
